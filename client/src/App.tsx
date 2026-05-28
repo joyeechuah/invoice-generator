@@ -1,13 +1,11 @@
-import * as React from 'react';
-import { Button } from '@/components/ui/button';
+import * as React from "react";
+import { InvoiceGenerator } from "./components/InvoiceGenerator";
 
-// Extract the error message
+// Main app component - renders the invoice generator
 function App() {
   return (
-    <div className="min-h-screen">
-      <div className="container mx-auto px-4 py-8">
-        <h1 className="text-4xl font-bold">Mimo starter</h1>
-      </div>
+    <div className="min-h-screen bg-white">
+      <InvoiceGenerator />
     </div>
   );
 }

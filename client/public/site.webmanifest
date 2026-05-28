@@ -1,7 +1,7 @@
 {
-  "name": "Mimo app",
-  "short_name": "",
-  "description": "",
+  "name": "Sea May Enterprise Invoice Generator",
+  "short_name": "Sea May Invoice",
+  "description": "Simple invoice generator for Sea May Enterprise printing business",
   "start_url": "/",
   "scope": "/",
   "icons": [
