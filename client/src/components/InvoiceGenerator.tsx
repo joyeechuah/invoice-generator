@@ -6,8 +6,13 @@ type InvoiceItem = {
   unitPrice: string;
 };
 
+type CompanyProfile = {
+  address: string;
+  phone: string;
+  email: string;
+};
+
 type InvoiceData = {
-  companyAddress: string;
   to: string;
   date: string;
   invoiceNo: string;
@@ -23,12 +28,29 @@ type SavedInvoice = {
   savedAt: string;
 };
 
+const printingServices = [
+  "Name card printing",
+  "Flyer printing",
+  "Banner printing",
+  "Sticker printing",
+  "Booklet printing",
+  "Photocopy",
+  "Lamination",
+  "Binding",
+  "Design fee",
+];
+
 export function InvoiceGenerator() {
+  const [companyProfile, setCompanyProfile] = React.useState<CompanyProfile>({
+    address: "",
+    phone: "",
+    email: "",
+  });
+
   const [invoiceData, setInvoiceData] = React.useState<InvoiceData>({
-    companyAddress: "",
     to: "",
     date: "",
-    invoiceNo: "INV-001",
+    invoiceNo: "",
     notes: "",
   });
 
@@ -43,6 +65,14 @@ export function InvoiceGenerator() {
     if (saved) {
       setSavedInvoices(JSON.parse(saved));
     }
+
+    const savedProfile = localStorage.getItem("seamay_company_profile");
+    if (savedProfile) {
+      setCompanyProfile(JSON.parse(savedProfile));
+    }
+
+    const nextNo = generateNextInvoiceNo();
+    setInvoiceData((prev) => ({ ...prev, invoiceNo: nextNo }));
   }, []);
 
   function updateItem(index: number, field: keyof InvoiceItem, value: string) {
@@ -79,13 +109,23 @@ export function InvoiceGenerator() {
     return sum + getItemTotal(item);
   }, 0);
 
+  function saveCompanyProfile() {
+    localStorage.setItem("seamay_company_profile", JSON.stringify(companyProfile));
+    alert("Company profile saved.");
+  }
+
   function saveInvoice() {
+    if (!invoiceData.to || !invoiceData.date || !invoiceData.invoiceNo) {
+      alert("Please fill in To, Date, and Invoice No. before saving.");
+      return;
+    }
+
     const newInvoice: SavedInvoice = {
       id: Date.now().toString(),
       invoiceData,
       items,
       grandTotal,
-      status: "Draft",
+      status: "Unpaid",
       savedAt: new Date().toISOString(),
     };
 
@@ -94,6 +134,15 @@ export function InvoiceGenerator() {
     localStorage.setItem("seamay_invoices", JSON.stringify(updatedInvoices));
 
     alert("Invoice saved successfully.");
+
+    const nextNo = generateNextInvoiceNo();
+    setInvoiceData({
+      to: "",
+      date: "",
+      invoiceNo: nextNo,
+      notes: "",
+    });
+    setItems([{ quantity: "", description: "", unitPrice: "" }]);
   }
 
   function viewInvoice(invoice: SavedInvoice) {
@@ -140,14 +189,21 @@ export function InvoiceGenerator() {
     if (savedInvoices.length === 0) {
       return "INV-001";
     }
-    const lastInvoice = savedInvoices[savedInvoices.length - 1];
-    const lastNo = lastInvoice.invoiceData.invoiceNo;
-    const match = lastNo.match(/(\d+)$/);
-    if (match) {
-      const num = parseInt(match[1]) + 1;
-      return lastNo.replace(/\d+$/, num.toString().padStart(3, "0"));
+
+    const invoiceNumbers = savedInvoices
+      .map((inv) => {
+        const match = inv.invoiceData.invoiceNo.match(/(\d+)$/);
+        return match ? parseInt(match[1]) : 0;
+      })
+      .filter((num) => num > 0);
+
+    if (invoiceNumbers.length === 0) {
+      return "INV-001";
     }
-    return "INV-001";
+
+    const maxNum = Math.max(...invoiceNumbers);
+    const nextNum = maxNum + 1;
+    return `INV-${nextNum.toString().padStart(3, "0")}`;
   }
 
   function printInvoice() {
@@ -192,23 +248,71 @@ export function InvoiceGenerator() {
           <div className="no-print">
             <div className="rounded border border-gray-400 bg-white p-6 shadow-sm">
               <h2 className="mb-6 text-lg font-bold text-black">
-                Invoice Details
+                Company Profile
               </h2>
 
               <div className="mb-4">
                 <label className={labelClass}>Company Address</label>
-                <input
-                  type="text"
+                <textarea
                   placeholder="Enter company address"
-                  value={invoiceData.companyAddress}
+                  value={companyProfile.address}
                   onChange={(e) =>
-                    setInvoiceData({
-                      ...invoiceData,
-                      companyAddress: e.target.value,
+                    setCompanyProfile({
+                      ...companyProfile,
+                      address: e.target.value,
                     })
                   }
-                  className={inputClass}
+                  className={`${inputClass} min-h-20`}
+                  rows={2}
                 />
+              </div>
+
+              <div className="mb-4 grid grid-cols-1 gap-4 md:grid-cols-2">
+                <div>
+                  <label className={labelClass}>Phone</label>
+                  <input
+                    type="text"
+                    placeholder="Enter phone number"
+                    value={companyProfile.phone}
+                    onChange={(e) =>
+                      setCompanyProfile({
+                        ...companyProfile,
+                        phone: e.target.value,
+                      })
+                    }
+                    className={inputClass}
+                  />
+                </div>
+
+                <div>
+                  <label className={labelClass}>Email</label>
+                  <input
+                    type="email"
+                    placeholder="Enter email address"
+                    value={companyProfile.email}
+                    onChange={(e) =>
+                      setCompanyProfile({
+                        ...companyProfile,
+                        email: e.target.value,
+                      })
+                    }
+                    className={inputClass}
+                  />
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={saveCompanyProfile}
+                className="mb-6 rounded border border-gray-700 bg-white px-4 py-2 text-sm font-semibold text-black hover:bg-gray-100"
+              >
+                Save Company Profile
+              </button>
+
+              <div className="mb-6 border-t border-gray-400 pt-6">
+                <h2 className="mb-6 text-lg font-bold text-black">
+                  Invoice Details
+                </h2>
               </div>
 
               <div className="mb-4">
@@ -307,7 +411,13 @@ export function InvoiceGenerator() {
                                 updateItem(index, "description", e.target.value)
                               }
                               className={inputClass}
+                              list={`services-${index}`}
                             />
+                            <datalist id={`services-${index}`}>
+                              {printingServices.map((service) => (
+                                <option key={service} value={service} />
+                              ))}
+                            </datalist>
                           </td>
 
                           <td className="border border-gray-500 px-2 py-2">
@@ -324,7 +434,7 @@ export function InvoiceGenerator() {
                           </td>
 
                           <td className="border border-gray-500 px-2 py-2 text-right font-medium text-black">
-                            RM {getItemTotal(item).toFixed(2)}
+                            {getItemTotal(item).toFixed(2)}
                           </td>
 
                           <td className="border border-gray-500 px-2 py-2 text-center">
@@ -353,7 +463,7 @@ export function InvoiceGenerator() {
 
               <div className="mb-4 border-t border-gray-500 pt-4 text-right">
                 <span className="text-lg font-bold text-black">
-                  Grand Total (RM): RM {grandTotal.toFixed(2)}
+                  Grand Total: RM {grandTotal.toFixed(2)}
                 </span>
               </div>
 
@@ -382,9 +492,16 @@ export function InvoiceGenerator() {
                   <h1 className="text-2xl font-bold tracking-normal text-black">
                     SEA MAY ENTERPRISE
                   </h1>
-                  <p className="mt-2 max-w-sm whitespace-pre-line text-sm leading-6 text-gray-800">
-                    {invoiceData.companyAddress || "Company address"}
-                  </p>
+                  <div className="mt-2 max-w-sm text-sm leading-6 text-gray-800">
+                    {companyProfile.address && (
+                      <p className="whitespace-pre-line">{companyProfile.address}</p>
+                    )}
+                    {companyProfile.phone && <p>Tel: {companyProfile.phone}</p>}
+                    {companyProfile.email && <p>Email: {companyProfile.email}</p>}
+                    {!companyProfile.address && !companyProfile.phone && !companyProfile.email && (
+                      <p className="text-gray-500">Company info</p>
+                    )}
+                  </div>
                 </div>
 
                 <div className="text-right">
@@ -456,7 +573,7 @@ export function InvoiceGenerator() {
                 <div className="w-72 border-t-2 border-black pt-3">
                   <div className="flex justify-between gap-4 text-black">
                     <span className="text-base font-bold">
-                      Grand Total (RM):
+                      Grand Total:
                     </span>
                     <span className="text-xl font-bold">
                       RM {grandTotal.toFixed(2)}
@@ -537,9 +654,9 @@ export function InvoiceGenerator() {
                         <td className="border border-gray-500 px-3 py-2 text-black">
                           {invoice.invoiceData.date || "-"}
                         </td>
-                        <td className="border border-gray-500 px-3 py-2 text-right font-medium text-black">
-                          RM {invoice.grandTotal.toFixed(2)}
-                        </td>
+                         <td className="border border-gray-500 px-3 py-2 text-right font-medium text-black">
+                           {invoice.grandTotal.toFixed(2)}
+                         </td>
                         <td className="border border-gray-500 px-3 py-2 text-center">
                           <span
                             className={`inline-block rounded px-2 py-1 text-xs font-semibold ${
