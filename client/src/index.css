@@ -65,3 +65,20 @@
     @apply bg-background text-foreground;
   }
 }
+
+/* Print styles for invoice preview */
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  
+  body {
+    background: white;
+    color: black;
+  }
+  
+  @page {
+    size: A4;
+    margin: 1cm;
+  }
+}
