@@ -19,6 +19,7 @@ type SavedInvoice = {
   invoiceData: InvoiceData;
   items: InvoiceItem[];
   grandTotal: number;
+  status: "Draft" | "Unpaid" | "Paid";
   savedAt: string;
 };
 
@@ -84,6 +85,7 @@ export function InvoiceGenerator() {
       invoiceData,
       items,
       grandTotal,
+      status: "Draft",
       savedAt: new Date().toISOString(),
     };
 
@@ -92,6 +94,60 @@ export function InvoiceGenerator() {
     localStorage.setItem("seamay_invoices", JSON.stringify(updatedInvoices));
 
     alert("Invoice saved successfully.");
+  }
+
+  function viewInvoice(invoice: SavedInvoice) {
+    setInvoiceData(invoice.invoiceData);
+    setItems(invoice.items);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function editInvoice(invoice: SavedInvoice) {
+    setInvoiceData(invoice.invoiceData);
+    setItems(invoice.items);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function duplicateInvoice(invoice: SavedInvoice) {
+    const nextInvoiceNo = generateNextInvoiceNo();
+    setInvoiceData({
+      ...invoice.invoiceData,
+      invoiceNo: nextInvoiceNo,
+      date: "",
+    });
+    setItems(invoice.items);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function deleteInvoice(id: string) {
+    if (!confirm("Are you sure you want to delete this invoice?")) {
+      return;
+    }
+    const updatedInvoices = savedInvoices.filter((inv) => inv.id !== id);
+    setSavedInvoices(updatedInvoices);
+    localStorage.setItem("seamay_invoices", JSON.stringify(updatedInvoices));
+  }
+
+  function markAsPaid(id: string) {
+    const updatedInvoices = savedInvoices.map((inv) =>
+      inv.id === id ? { ...inv, status: "Paid" as const } : inv
+    );
+    setSavedInvoices(updatedInvoices);
+    localStorage.setItem("seamay_invoices", JSON.stringify(updatedInvoices));
+  }
+
+  function generateNextInvoiceNo() {
+    if (savedInvoices.length === 0) {
+      return "INV-001";
+    }
+    const lastInvoice = savedInvoices[savedInvoices.length - 1];
+    const lastNo = lastInvoice.invoiceData.invoiceNo;
+    const match = lastNo.match(/(\d+)$/);
+    if (match) {
+      const num = parseInt(match[1]) + 1;
+      return lastNo.replace(/\d+$/, num.toString().padStart(3, "0"));
+    }
+    return "INV-001";
   }
 
   function printInvoice() {
@@ -218,10 +274,10 @@ export function InvoiceGenerator() {
                           Description
                         </th>
                         <th className="border border-gray-500 px-2 py-2 text-left font-bold text-black">
-                          Unit Price
+                          Unit Price (RM)
                         </th>
                         <th className="border border-gray-500 px-2 py-2 text-right font-bold text-black">
-                          Total
+                          Total (RM)
                         </th>
                         <th className="border border-gray-500 px-2 py-2"></th>
                       </tr>
@@ -297,7 +353,7 @@ export function InvoiceGenerator() {
 
               <div className="mb-4 border-t border-gray-500 pt-4 text-right">
                 <span className="text-lg font-bold text-black">
-                  Grand Total: RM {grandTotal.toFixed(2)}
+                  Grand Total (RM): RM {grandTotal.toFixed(2)}
                 </span>
               </div>
 
@@ -363,7 +419,7 @@ export function InvoiceGenerator() {
                       Description
                     </th>
                     <th className="border border-gray-600 px-3 py-2 text-right font-bold text-black">
-                      Unit Price
+                      Unit Price (RM)
                     </th>
                     <th className="border border-gray-600 px-3 py-2 text-right font-bold text-black">
                       Total (RM)
@@ -429,6 +485,121 @@ export function InvoiceGenerator() {
                 </p>
               </div>
             </div>
+          </div>
+        </div>
+
+        <div className="no-print mt-8">
+          <div className="rounded border border-gray-400 bg-white p-6 shadow-sm">
+            <h2 className="mb-6 text-lg font-bold text-black">
+              Saved Invoices
+            </h2>
+
+            {savedInvoices.length === 0 ? (
+              <p className="text-sm text-gray-700">
+                No saved invoices yet. Click "Save Invoice" to save your first
+                invoice.
+              </p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full border-collapse border border-gray-500 text-sm text-black">
+                  <thead>
+                    <tr className="bg-gray-200">
+                      <th className="border border-gray-500 px-3 py-2 text-left font-bold text-black">
+                        Invoice No.
+                      </th>
+                      <th className="border border-gray-500 px-3 py-2 text-left font-bold text-black">
+                        To
+                      </th>
+                      <th className="border border-gray-500 px-3 py-2 text-left font-bold text-black">
+                        Date
+                      </th>
+                      <th className="border border-gray-500 px-3 py-2 text-right font-bold text-black">
+                        Total (RM)
+                      </th>
+                      <th className="border border-gray-500 px-3 py-2 text-center font-bold text-black">
+                        Status
+                      </th>
+                      <th className="border border-gray-500 px-3 py-2 text-center font-bold text-black">
+                        Actions
+                      </th>
+                    </tr>
+                  </thead>
+
+                  <tbody>
+                    {savedInvoices.map((invoice) => (
+                      <tr key={invoice.id} className="bg-white">
+                        <td className="border border-gray-500 px-3 py-2 font-medium text-black">
+                          {invoice.invoiceData.invoiceNo}
+                        </td>
+                        <td className="border border-gray-500 px-3 py-2 text-black">
+                          {invoice.invoiceData.to || "-"}
+                        </td>
+                        <td className="border border-gray-500 px-3 py-2 text-black">
+                          {invoice.invoiceData.date || "-"}
+                        </td>
+                        <td className="border border-gray-500 px-3 py-2 text-right font-medium text-black">
+                          RM {invoice.grandTotal.toFixed(2)}
+                        </td>
+                        <td className="border border-gray-500 px-3 py-2 text-center">
+                          <span
+                            className={`inline-block rounded px-2 py-1 text-xs font-semibold ${
+                              invoice.status === "Paid"
+                                ? "bg-gray-700 text-white"
+                                : invoice.status === "Unpaid"
+                                  ? "bg-gray-300 text-black"
+                                  : "bg-gray-100 text-black"
+                            }`}
+                          >
+                            {invoice.status}
+                          </span>
+                        </td>
+                        <td className="border border-gray-500 px-3 py-2">
+                          <div className="flex flex-wrap justify-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => viewInvoice(invoice)}
+                              className="rounded border border-gray-700 bg-white px-2 py-1 text-xs font-semibold text-black hover:bg-gray-100"
+                            >
+                              View
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => editInvoice(invoice)}
+                              className="rounded border border-gray-700 bg-white px-2 py-1 text-xs font-semibold text-black hover:bg-gray-100"
+                            >
+                              Edit
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => duplicateInvoice(invoice)}
+                              className="rounded border border-gray-700 bg-white px-2 py-1 text-xs font-semibold text-black hover:bg-gray-100"
+                            >
+                              Duplicate
+                            </button>
+                            {invoice.status !== "Paid" && (
+                              <button
+                                type="button"
+                                onClick={() => markAsPaid(invoice.id)}
+                                className="rounded border border-gray-700 bg-white px-2 py-1 text-xs font-semibold text-black hover:bg-gray-100"
+                              >
+                                Mark as Paid
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => deleteInvoice(invoice.id)}
+                              className="rounded border border-gray-700 bg-white px-2 py-1 text-xs font-semibold text-black hover:bg-gray-100"
+                            >
+                              Delete
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
         </div>
       </div>
