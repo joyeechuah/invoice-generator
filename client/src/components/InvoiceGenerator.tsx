@@ -105,9 +105,14 @@ export function InvoiceGenerator() {
   }
 
   function getItemTotal(item: InvoiceItem) {
-    const quantity = Number(item.quantity) || 0;
-    const unitPrice = Number(item.unitPrice) || 0;
-    return quantity * unitPrice;
+    const quantity = parseFloat(item.quantity) || 0;
+    const unitPrice = parseFloat(item.unitPrice) || 0;
+    
+    // Prevent negative values
+    const validQuantity = Math.max(0, quantity);
+    const validPrice = Math.max(0, unitPrice);
+    
+    return validQuantity * validPrice;
   }
 
   const grandTotal = items.reduce((sum, item) => {
@@ -217,23 +222,23 @@ export function InvoiceGenerator() {
   }
 
   const inputClass =
-    "w-full rounded border border-gray-500 bg-white px-3 py-2 text-sm text-black placeholder:text-gray-500 focus:border-black focus:outline-none focus:ring-1 focus:ring-black";
+    "w-full rounded border-2 border-gray-400 bg-white px-3 py-2 text-sm text-gray-900 placeholder:text-gray-500 focus:border-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-900";
 
-  const labelClass = "mb-1 block text-sm font-semibold text-gray-900";
+  const labelClass = "mb-1.5 block text-sm font-bold text-gray-900";
 
   return (
     <div className="invoice-app min-h-screen bg-gray-100 text-black">
-      <div className="no-print border-b border-gray-300 bg-white px-6 py-4">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4">
-          <h1 className="text-xl font-bold text-black">
+      <div className="no-print border-b-2 border-gray-300 bg-white px-4 py-4 shadow-sm sm:px-6">
+        <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-3 sm:flex-row sm:items-center sm:gap-4">
+          <h1 className="text-xl font-bold text-gray-900 sm:text-2xl">
             Invoice Generator
           </h1>
 
-          <div className="flex gap-3">
+          <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:gap-3">
             <button
               type="button"
               onClick={saveInvoice}
-              className="rounded border border-gray-700 bg-white px-4 py-2 font-semibold text-black hover:bg-gray-100"
+              className="rounded-lg border-2 border-gray-800 bg-white px-4 py-2.5 text-sm font-bold text-gray-900 hover:bg-gray-50 active:bg-gray-100"
             >
               Save Invoice
             </button>
@@ -241,7 +246,7 @@ export function InvoiceGenerator() {
             <button
               type="button"
               onClick={printInvoice}
-              className="rounded bg-black px-5 py-2 font-semibold text-white hover:bg-gray-800"
+              className="rounded-lg bg-gray-900 px-5 py-2.5 text-sm font-bold text-white hover:bg-gray-800 active:bg-gray-700"
             >
               Print / Save PDF
             </button>
@@ -249,11 +254,11 @@ export function InvoiceGenerator() {
         </div>
       </div>
 
-      <div className="mx-auto max-w-7xl px-6 py-8">
-        <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
+      <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 lg:gap-8">
           <div className="no-print">
-            <div className="rounded border border-gray-400 bg-white p-6 shadow-sm">
-              <h2 className="mb-6 text-lg font-bold text-black">
+            <div className="rounded-lg border-2 border-gray-300 bg-white p-5 shadow-sm sm:p-6">
+              <h2 className="mb-5 text-lg font-bold text-gray-900 sm:mb-6">
                 Company Profile
               </h2>
 
@@ -326,13 +331,13 @@ export function InvoiceGenerator() {
               <button
                 type="button"
                 onClick={saveCompanyProfile}
-                className="mb-6 rounded border border-gray-700 bg-white px-4 py-2 text-sm font-semibold text-black hover:bg-gray-100"
+                className="mb-6 rounded-lg border-2 border-gray-800 bg-white px-4 py-2.5 text-sm font-bold text-gray-900 hover:bg-gray-50 active:bg-gray-100"
               >
                 Save Company Profile
               </button>
 
-              <div className="mb-6 border-t border-gray-400 pt-6">
-                <h2 className="mb-6 text-lg font-bold text-black">
+              <div className="mb-6 border-t-2 border-gray-300 pt-6">
+                <h2 className="mb-5 text-lg font-bold text-gray-900 sm:mb-6">
                   Invoice Details
                 </h2>
               </div>
@@ -406,32 +411,32 @@ export function InvoiceGenerator() {
                 <label className={labelClass}>Invoice Items</label>
 
                 <div className="overflow-x-auto">
-                  <table className="w-full border-collapse border border-gray-500 text-sm text-black">
+                  <table className="w-full border-collapse border-2 border-gray-400 text-sm text-gray-900">
                     <thead>
                       <tr className="bg-gray-200">
-                        <th className="w-[10%] border border-gray-500 px-2 py-2 text-left font-bold text-black">
+                        <th className="w-[10%] border-2 border-gray-400 px-2 py-2.5 text-left font-bold text-gray-900">
                           Item
                         </th>
-                        <th className="border border-gray-500 px-2 py-2 text-left font-bold text-black">
+                        <th className="border-2 border-gray-400 px-2 py-2.5 text-left font-bold text-gray-900">
                           Description
                         </th>
-                        <th className="w-[15%] border border-gray-500 px-2 py-2 text-left font-bold text-black">
+                        <th className="w-[15%] border-2 border-gray-400 px-2 py-2.5 text-left font-bold text-gray-900">
                           Quantity
                         </th>
-                        <th className="w-[15%] border border-gray-500 px-2 py-2 text-left font-bold text-black">
+                        <th className="w-[15%] border-2 border-gray-400 px-2 py-2.5 text-left font-bold text-gray-900">
                           Unit Price (RM)
                         </th>
-                        <th className="w-[15%] border border-gray-500 px-2 py-2 text-right font-bold text-black">
+                        <th className="w-[15%] border-2 border-gray-400 px-2 py-2.5 text-right font-bold text-gray-900">
                           Total (RM)
                         </th>
-                        <th className="border border-gray-500 px-2 py-2"></th>
+                        <th className="border-2 border-gray-400 px-2 py-2.5"></th>
                       </tr>
                     </thead>
 
                     <tbody>
                       {items.map((item, index) => (
                         <tr key={index} className="bg-white">
-                          <td className="w-[10%] border border-gray-500 px-2 py-2">
+                          <td className="w-[10%] border-2 border-gray-400 px-2 py-2">
                             <input
                               type="text"
                               placeholder="Item name"
@@ -443,7 +448,7 @@ export function InvoiceGenerator() {
                             />
                           </td>
 
-                          <td className="border border-gray-500 px-2 py-2">
+                          <td className="border-2 border-gray-400 px-2 py-2">
                             <input
                               type="text"
                               placeholder="Item description"
@@ -461,10 +466,11 @@ export function InvoiceGenerator() {
                             </datalist>
                           </td>
 
-                          <td className="w-[15%] border border-gray-500 px-2 py-2">
+                          <td className="w-[15%] border-2 border-gray-400 px-2 py-2">
                             <input
                               type="number"
                               min="0"
+                              placeholder="0"
                               value={item.quantity}
                               onChange={(e) =>
                                 updateItem(index, "quantity", e.target.value)
@@ -473,11 +479,12 @@ export function InvoiceGenerator() {
                             />
                           </td>
 
-                          <td className="w-[15%] border border-gray-500 px-2 py-2">
+                          <td className="w-[15%] border-2 border-gray-400 px-2 py-2">
                             <input
                               type="number"
                               min="0"
                               step="0.01"
+                              placeholder="0.00"
                               value={item.unitPrice}
                               onChange={(e) =>
                                 updateItem(index, "unitPrice", e.target.value)
@@ -486,15 +493,16 @@ export function InvoiceGenerator() {
                             />
                           </td>
 
-                          <td className="w-[15%] border border-gray-500 px-2 py-2 text-right font-medium text-black">
+                          <td className="w-[15%] border-2 border-gray-400 px-2 py-2 text-right font-bold text-gray-900">
                             {getItemTotal(item).toFixed(2)}
                           </td>
 
-                          <td className="border border-gray-500 px-2 py-2 text-center">
+                          <td className="border-2 border-gray-400 px-2 py-2 text-center">
                             <button
                               type="button"
                               onClick={() => deleteItem(index)}
-                              className="font-bold text-black hover:text-gray-700"
+                              className="text-xl font-bold text-gray-900 hover:text-gray-600"
+                              aria-label="Remove item"
                             >
                               ×
                             </button>
@@ -508,14 +516,14 @@ export function InvoiceGenerator() {
                 <button
                   type="button"
                   onClick={addItem}
-                  className="mt-3 rounded border border-gray-700 bg-white px-4 py-2 text-sm font-semibold text-black hover:bg-gray-100"
+                  className="mt-3 rounded-lg border-2 border-gray-800 bg-white px-4 py-2.5 text-sm font-bold text-gray-900 hover:bg-gray-50 active:bg-gray-100"
                 >
                   + Add Item
                 </button>
               </div>
 
-              <div className="mb-4 border-t border-gray-500 pt-4 text-right">
-                <span className="text-lg font-bold text-black">
+              <div className="mb-4 border-t-2 border-gray-400 pt-4 text-right">
+                <span className="text-lg font-bold text-gray-900">
                   Grand Total: RM {grandTotal.toFixed(2)}
                 </span>
               </div>
@@ -539,103 +547,105 @@ export function InvoiceGenerator() {
           </div>
 
           <div>
-            <div className="invoice-preview bg-white p-10 text-black shadow-sm">
-              <div className="mb-10 flex items-start justify-between border-b border-gray-400 pb-6">
-                <div>
-                  <h1 className="text-2xl font-bold tracking-normal text-black">
+            <div className="invoice-preview bg-white p-8 text-black shadow-sm sm:p-10">
+              <div className="mb-8 flex flex-col items-start justify-between gap-6 border-b-2 border-gray-400 pb-6 sm:mb-10 sm:flex-row sm:gap-0">
+                <div className="w-full sm:w-auto">
+                  <h1 className="text-xl font-bold tracking-normal text-gray-900 sm:text-2xl">
                     {companyProfile.name || "COMPANY NAME"}
                   </h1>
                   <div className="mt-2 max-w-sm text-sm leading-6 text-gray-800">
                     {companyProfile.address && (
                       <p className="whitespace-pre-line">{companyProfile.address}</p>
                     )}
-                    {companyProfile.phone && <p>Tel: {companyProfile.phone}</p>}
-                    {companyProfile.email && <p>Email: {companyProfile.email}</p>}
+                    {companyProfile.phone && <p className="font-medium">Tel: {companyProfile.phone}</p>}
+                    {companyProfile.email && <p className="font-medium">Email: {companyProfile.email}</p>}
                     {!companyProfile.address && !companyProfile.phone && !companyProfile.email && (
                       <p className="text-gray-500">Company info</p>
                     )}
                   </div>
                 </div>
 
-                <div className="text-right">
-                  <h2 className="text-3xl font-bold tracking-normal text-black">
+                <div className="w-full text-left sm:w-auto sm:text-right">
+                  <h2 className="text-2xl font-bold tracking-normal text-gray-900 sm:text-3xl">
                     INVOICE
                   </h2>
-                  <p className="mt-2 text-sm font-semibold text-gray-800">
+                  <p className="mt-2 text-sm font-bold text-gray-800">
                     Invoice No: {invoiceData.invoiceNo || "-"}
                   </p>
-                  <p className="text-sm font-semibold text-gray-800">
+                  <p className="text-sm font-bold text-gray-800">
                     Date: {invoiceData.date || "-"}
                   </p>
                 </div>
               </div>
 
-              <div className="mb-8">
-                <p className="mb-1 text-sm font-bold uppercase text-black">
+              <div className="mb-6 sm:mb-8">
+                <p className="mb-1 text-sm font-bold uppercase text-gray-900">
                   To:
                 </p>
-                <p className="min-h-6 text-sm font-medium text-gray-900">
+                <p className="min-h-6 text-sm font-bold text-gray-900">
                   {invoiceData.to || "-"}
                 </p>
                 {invoiceData.toAddress && (
-                  <p className="mt-1 whitespace-pre-line text-sm text-gray-800">
+                  <p className="mt-1 whitespace-pre-line text-sm font-medium text-gray-800">
                     {invoiceData.toAddress}
                   </p>
                 )}
               </div>
 
-              <table className="mb-8 w-full border-collapse text-sm text-black">
-                <thead>
-                  <tr className="bg-gray-200">
-                    <th className="w-[10%] border border-gray-600 px-3 py-2 text-left font-bold text-black">
-                      Item
-                    </th>
-                    <th className="border border-gray-600 px-3 py-2 text-left font-bold text-black">
-                      Description
-                    </th>
-                    <th className="w-[15%] border border-gray-600 px-3 py-2 text-left font-bold text-black">
-                      Quantity
-                    </th>
-                    <th className="w-[15%] border border-gray-600 px-3 py-2 text-right font-bold text-black">
-                      Unit Price (RM)
-                    </th>
-                    <th className="w-[15%] border border-gray-600 px-3 py-2 text-right font-bold text-black">
-                      Total (RM)
-                    </th>
-                  </tr>
-                </thead>
+              <div className="mb-6 overflow-x-auto sm:mb-8">
+                <table className="w-full border-collapse text-sm text-gray-900">
+                  <thead>
+                    <tr className="bg-gray-200">
+                      <th className="w-[10%] border-2 border-gray-600 px-2 py-2.5 text-left font-bold text-gray-900 sm:px-3">
+                        Item
+                      </th>
+                      <th className="border-2 border-gray-600 px-2 py-2.5 text-left font-bold text-gray-900 sm:px-3">
+                        Description
+                      </th>
+                      <th className="w-[15%] border-2 border-gray-600 px-2 py-2.5 text-left font-bold text-gray-900 sm:px-3">
+                        Quantity
+                      </th>
+                      <th className="w-[15%] border-2 border-gray-600 px-2 py-2.5 text-right font-bold text-gray-900 sm:px-3">
+                        Unit Price (RM)
+                      </th>
+                      <th className="w-[15%] border-2 border-gray-600 px-2 py-2.5 text-right font-bold text-gray-900 sm:px-3">
+                        Total (RM)
+                      </th>
+                    </tr>
+                  </thead>
 
-                <tbody>
-                  {items.map((item, index) => {
-                    const unitPrice = Number(item.unitPrice) || 0;
-                    const total = getItemTotal(item);
+                  <tbody>
+                    {items.map((item, index) => {
+                      const unitPrice = parseFloat(item.unitPrice) || 0;
+                      const total = getItemTotal(item);
 
-                    return (
-                      <tr key={index}>
-                        <td className="w-[10%] border border-gray-600 px-3 py-3 text-black">
-                          {item.item || "-"}
-                        </td>
-                        <td className="border border-gray-600 px-3 py-3 text-black">
-                          {item.description || "-"}
-                        </td>
-                        <td className="w-[15%] border border-gray-600 px-3 py-3 text-black">
-                          {item.quantity || "-"}
-                        </td>
-                        <td className="w-[15%] border border-gray-600 px-3 py-3 text-right text-black">
-                          RM {unitPrice.toFixed(2)}
-                        </td>
-                        <td className="w-[15%] border border-gray-600 px-3 py-3 text-right font-medium text-black">
-                          RM {total.toFixed(2)}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+                      return (
+                        <tr key={index}>
+                          <td className="w-[10%] border-2 border-gray-600 px-2 py-3 font-medium text-gray-900 sm:px-3">
+                            {item.item || "-"}
+                          </td>
+                          <td className="border-2 border-gray-600 px-2 py-3 text-gray-900 sm:px-3">
+                            {item.description || "-"}
+                          </td>
+                          <td className="w-[15%] border-2 border-gray-600 px-2 py-3 font-medium text-gray-900 sm:px-3">
+                            {item.quantity || "-"}
+                          </td>
+                          <td className="w-[15%] border-2 border-gray-600 px-2 py-3 text-right font-medium text-gray-900 sm:px-3">
+                            RM {unitPrice.toFixed(2)}
+                          </td>
+                          <td className="w-[15%] border-2 border-gray-600 px-2 py-3 text-right font-bold text-gray-900 sm:px-3">
+                            RM {total.toFixed(2)}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
 
-              <div className="mb-12 flex justify-end">
-                <div className="w-72 border-t-2 border-black pt-3">
-                  <div className="flex justify-between gap-4 text-black">
+              <div className="mb-10 flex justify-end sm:mb-12">
+                <div className="w-full border-t-2 border-gray-900 pt-3 sm:w-72">
+                  <div className="flex justify-between gap-4 text-gray-900">
                     <span className="text-base font-bold">
                       Grand Total:
                     </span>
@@ -647,21 +657,21 @@ export function InvoiceGenerator() {
               </div>
 
               {invoiceData.notes && (
-                <div className="mb-12">
-                  <p className="mb-2 text-sm font-bold uppercase text-black">
+                <div className="mb-10 sm:mb-12">
+                  <p className="mb-2 text-sm font-bold uppercase text-gray-900">
                     Notes
                   </p>
-                  <p className="whitespace-pre-line text-sm leading-6 text-gray-900">
+                  <p className="whitespace-pre-line text-sm leading-6 text-gray-800">
                     {invoiceData.notes}
                   </p>
                 </div>
               )}
 
-              <div className="mt-20 border-t border-gray-400 pt-6 text-black">
-                <p className="mb-8 text-sm font-bold">Chop & Sign</p>
-                <div className="mb-3 h-16 border-b border-gray-700"></div>
+              <div className="mt-16 border-t-2 border-gray-400 pt-6 text-gray-900 sm:mt-20">
+                <p className="mb-6 text-sm font-bold sm:mb-8">Chop & Sign</p>
+                <div className="mb-3 h-16 border-b-2 border-gray-700"></div>
                 <p className="text-sm font-bold">{companyProfile.name || "COMPANY NAME"}</p>
-                <p className="text-xs font-semibold text-gray-800">
+                <p className="text-xs font-bold text-gray-800">
                   Authorized Signature
                 </p>
               </div>
@@ -669,9 +679,9 @@ export function InvoiceGenerator() {
           </div>
         </div>
 
-        <div className="no-print mt-8">
-          <div className="rounded border border-gray-400 bg-white p-6 shadow-sm">
-            <h2 className="mb-6 text-lg font-bold text-black">
+        <div className="no-print mt-6 sm:mt-8">
+          <div className="rounded-lg border-2 border-gray-300 bg-white p-5 shadow-sm sm:p-6">
+            <h2 className="mb-5 text-lg font-bold text-gray-900 sm:mb-6">
               Saved Invoices
             </h2>
 
@@ -682,25 +692,25 @@ export function InvoiceGenerator() {
               </p>
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full border-collapse border border-gray-500 text-sm text-black">
+                <table className="w-full border-collapse border-2 border-gray-400 text-sm text-gray-900">
                   <thead>
                     <tr className="bg-gray-200">
-                      <th className="border border-gray-500 px-3 py-2 text-left font-bold text-black">
+                      <th className="border-2 border-gray-400 px-3 py-2.5 text-left font-bold text-gray-900">
                         Invoice No.
                       </th>
-                      <th className="border border-gray-500 px-3 py-2 text-left font-bold text-black">
+                      <th className="border-2 border-gray-400 px-3 py-2.5 text-left font-bold text-gray-900">
                         To
                       </th>
-                      <th className="border border-gray-500 px-3 py-2 text-left font-bold text-black">
+                      <th className="border-2 border-gray-400 px-3 py-2.5 text-left font-bold text-gray-900">
                         Date
                       </th>
-                      <th className="border border-gray-500 px-3 py-2 text-right font-bold text-black">
+                      <th className="border-2 border-gray-400 px-3 py-2.5 text-right font-bold text-gray-900">
                         Total (RM)
                       </th>
-                      <th className="border border-gray-500 px-3 py-2 text-center font-bold text-black">
+                      <th className="border-2 border-gray-400 px-3 py-2.5 text-center font-bold text-gray-900">
                         Status
                       </th>
-                      <th className="border border-gray-500 px-3 py-2 text-center font-bold text-black">
+                      <th className="border-2 border-gray-400 px-3 py-2.5 text-center font-bold text-gray-900">
                         Actions
                       </th>
                     </tr>
@@ -709,51 +719,51 @@ export function InvoiceGenerator() {
                   <tbody>
                     {savedInvoices.map((invoice) => (
                       <tr key={invoice.id} className="bg-white">
-                        <td className="border border-gray-500 px-3 py-2 font-medium text-black">
+                        <td className="border-2 border-gray-400 px-3 py-2.5 font-bold text-gray-900">
                           {invoice.invoiceData.invoiceNo}
                         </td>
-                        <td className="border border-gray-500 px-3 py-2 text-black">
+                        <td className="border-2 border-gray-400 px-3 py-2.5 font-medium text-gray-900">
                           {invoice.invoiceData.to || "-"}
                         </td>
-                        <td className="border border-gray-500 px-3 py-2 text-black">
+                        <td className="border-2 border-gray-400 px-3 py-2.5 font-medium text-gray-900">
                           {invoice.invoiceData.date || "-"}
                         </td>
-                         <td className="border border-gray-500 px-3 py-2 text-right font-medium text-black">
+                         <td className="border-2 border-gray-400 px-3 py-2.5 text-right font-bold text-gray-900">
                            {invoice.grandTotal.toFixed(2)}
                          </td>
-                        <td className="border border-gray-500 px-3 py-2 text-center">
+                        <td className="border-2 border-gray-400 px-3 py-2.5 text-center">
                           <span
-                            className={`inline-block rounded px-2 py-1 text-xs font-semibold ${
+                            className={`inline-block rounded px-2.5 py-1 text-xs font-bold ${
                               invoice.status === "Paid"
-                                ? "bg-gray-700 text-white"
+                                ? "bg-gray-800 text-white"
                                 : invoice.status === "Unpaid"
-                                  ? "bg-gray-300 text-black"
-                                  : "bg-gray-100 text-black"
+                                  ? "bg-gray-300 text-gray-900"
+                                  : "bg-gray-100 text-gray-900"
                             }`}
                           >
                             {invoice.status}
                           </span>
                         </td>
-                        <td className="border border-gray-500 px-3 py-2">
+                        <td className="border-2 border-gray-400 px-3 py-2.5">
                           <div className="flex flex-wrap justify-center gap-2">
                             <button
                               type="button"
                               onClick={() => viewInvoice(invoice)}
-                              className="rounded border border-gray-700 bg-white px-2 py-1 text-xs font-semibold text-black hover:bg-gray-100"
+                              className="rounded-lg border-2 border-gray-800 bg-white px-2.5 py-1.5 text-xs font-bold text-gray-900 hover:bg-gray-50"
                             >
                               View
                             </button>
                             <button
                               type="button"
                               onClick={() => editInvoice(invoice)}
-                              className="rounded border border-gray-700 bg-white px-2 py-1 text-xs font-semibold text-black hover:bg-gray-100"
+                              className="rounded-lg border-2 border-gray-800 bg-white px-2.5 py-1.5 text-xs font-bold text-gray-900 hover:bg-gray-50"
                             >
                               Edit
                             </button>
                             <button
                               type="button"
                               onClick={() => duplicateInvoice(invoice)}
-                              className="rounded border border-gray-700 bg-white px-2 py-1 text-xs font-semibold text-black hover:bg-gray-100"
+                              className="rounded-lg border-2 border-gray-800 bg-white px-2.5 py-1.5 text-xs font-bold text-gray-900 hover:bg-gray-50"
                             >
                               Duplicate
                             </button>
@@ -761,7 +771,7 @@ export function InvoiceGenerator() {
                               <button
                                 type="button"
                                 onClick={() => markAsPaid(invoice.id)}
-                                className="rounded border border-gray-700 bg-white px-2 py-1 text-xs font-semibold text-black hover:bg-gray-100"
+                                className="rounded-lg border-2 border-gray-800 bg-white px-2.5 py-1.5 text-xs font-bold text-gray-900 hover:bg-gray-50"
                               >
                                 Mark as Paid
                               </button>
@@ -769,7 +779,7 @@ export function InvoiceGenerator() {
                             <button
                               type="button"
                               onClick={() => deleteInvoice(invoice.id)}
-                              className="rounded border border-gray-700 bg-white px-2 py-1 text-xs font-semibold text-black hover:bg-gray-100"
+                              className="rounded-lg border-2 border-gray-800 bg-white px-2.5 py-1.5 text-xs font-bold text-gray-900 hover:bg-gray-50"
                             >
                               Delete
                             </button>
