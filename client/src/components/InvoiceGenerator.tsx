@@ -409,19 +409,19 @@ export function InvoiceGenerator() {
                   <table className="w-full border-collapse border border-gray-500 text-sm text-black">
                     <thead>
                       <tr className="bg-gray-200">
-                        <th className="border border-gray-500 px-2 py-2 text-left font-bold text-black">
+                        <th className="w-[10%] border border-gray-500 px-2 py-2 text-left font-bold text-black">
                           Item
                         </th>
-                        <th className="w-1/5 border border-gray-500 px-2 py-2 text-left font-bold text-black">
+                        <th className="border border-gray-500 px-2 py-2 text-left font-bold text-black">
                           Description
                         </th>
-                        <th className="w-1/5 border border-gray-500 px-2 py-2 text-left font-bold text-black">
+                        <th className="w-[15%] border border-gray-500 px-2 py-2 text-left font-bold text-black">
                           Quantity
                         </th>
-                        <th className="w-1/5 border border-gray-500 px-2 py-2 text-left font-bold text-black">
+                        <th className="w-[15%] border border-gray-500 px-2 py-2 text-left font-bold text-black">
                           Unit Price (RM)
                         </th>
-                        <th className="border border-gray-500 px-2 py-2 text-right font-bold text-black">
+                        <th className="w-[15%] border border-gray-500 px-2 py-2 text-right font-bold text-black">
                           Total (RM)
                         </th>
                         <th className="border border-gray-500 px-2 py-2"></th>
@@ -431,7 +431,7 @@ export function InvoiceGenerator() {
                     <tbody>
                       {items.map((item, index) => (
                         <tr key={index} className="bg-white">
-                          <td className="border border-gray-500 px-2 py-2">
+                          <td className="w-[10%] border border-gray-500 px-2 py-2">
                             <input
                               type="text"
                               placeholder="Item name"
@@ -443,7 +443,7 @@ export function InvoiceGenerator() {
                             />
                           </td>
 
-                          <td className="w-1/5 border border-gray-500 px-2 py-2">
+                          <td className="border border-gray-500 px-2 py-2">
                             <input
                               type="text"
                               placeholder="Item description"
@@ -461,7 +461,7 @@ export function InvoiceGenerator() {
                             </datalist>
                           </td>
 
-                          <td className="w-1/5 border border-gray-500 px-2 py-2">
+                          <td className="w-[15%] border border-gray-500 px-2 py-2">
                             <input
                               type="number"
                               min="0"
@@ -473,7 +473,7 @@ export function InvoiceGenerator() {
                             />
                           </td>
 
-                          <td className="w-1/5 border border-gray-500 px-2 py-2">
+                          <td className="w-[15%] border border-gray-500 px-2 py-2">
                             <input
                               type="number"
                               min="0"
@@ -486,7 +486,7 @@ export function InvoiceGenerator() {
                             />
                           </td>
 
-                          <td className="border border-gray-500 px-2 py-2 text-right font-medium text-black">
+                          <td className="w-[15%] border border-gray-500 px-2 py-2 text-right font-medium text-black">
                             {getItemTotal(item).toFixed(2)}
                           </td>
 
@@ -587,19 +587,19 @@ export function InvoiceGenerator() {
               <table className="mb-8 w-full border-collapse text-sm text-black">
                 <thead>
                   <tr className="bg-gray-200">
-                    <th className="border border-gray-600 px-3 py-2 text-left font-bold text-black">
+                    <th className="w-[10%] border border-gray-600 px-3 py-2 text-left font-bold text-black">
                       Item
                     </th>
-                    <th className="w-1/5 border border-gray-600 px-3 py-2 text-left font-bold text-black">
+                    <th className="border border-gray-600 px-3 py-2 text-left font-bold text-black">
                       Description
                     </th>
-                    <th className="w-1/5 border border-gray-600 px-3 py-2 text-left font-bold text-black">
+                    <th className="w-[15%] border border-gray-600 px-3 py-2 text-left font-bold text-black">
                       Quantity
                     </th>
-                    <th className="w-1/5 border border-gray-600 px-3 py-2 text-right font-bold text-black">
+                    <th className="w-[15%] border border-gray-600 px-3 py-2 text-right font-bold text-black">
                       Unit Price (RM)
                     </th>
-                    <th className="border border-gray-600 px-3 py-2 text-right font-bold text-black">
+                    <th className="w-[15%] border border-gray-600 px-3 py-2 text-right font-bold text-black">
                       Total (RM)
                     </th>
                   </tr>
@@ -612,19 +612,19 @@ export function InvoiceGenerator() {
 
                     return (
                       <tr key={index}>
-                        <td className="border border-gray-600 px-3 py-3 text-black">
+                        <td className="w-[10%] border border-gray-600 px-3 py-3 text-black">
                           {item.item || "-"}
                         </td>
-                        <td className="w-1/5 border border-gray-600 px-3 py-3 text-black">
+                        <td className="border border-gray-600 px-3 py-3 text-black">
                           {item.description || "-"}
                         </td>
-                        <td className="w-1/5 border border-gray-600 px-3 py-3 text-black">
+                        <td className="w-[15%] border border-gray-600 px-3 py-3 text-black">
                           {item.quantity || "-"}
                         </td>
-                        <td className="w-1/5 border border-gray-600 px-3 py-3 text-right text-black">
+                        <td className="w-[15%] border border-gray-600 px-3 py-3 text-right text-black">
                           RM {unitPrice.toFixed(2)}
                         </td>
-                        <td className="border border-gray-600 px-3 py-3 text-right font-medium text-black">
+                        <td className="w-[15%] border border-gray-600 px-3 py-3 text-right font-medium text-black">
                           RM {total.toFixed(2)}
                         </td>
                       </tr>
