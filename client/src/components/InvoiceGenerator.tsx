@@ -1,6 +1,7 @@
 import * as React from "react";
 
 type InvoiceItem = {
+  item: string;
   quantity: string;
   description: string;
   unitPrice: string;
@@ -15,6 +16,7 @@ type CompanyProfile = {
 
 type InvoiceData = {
   to: string;
+  toAddress: string;
   date: string;
   invoiceNo: string;
   notes: string;
@@ -51,13 +53,14 @@ export function InvoiceGenerator() {
 
   const [invoiceData, setInvoiceData] = React.useState<InvoiceData>({
     to: "",
+    toAddress: "",
     date: "",
     invoiceNo: "",
     notes: "",
   });
 
   const [items, setItems] = React.useState<InvoiceItem[]>([
-    { quantity: "", description: "", unitPrice: "" },
+    { item: "", quantity: "", description: "", unitPrice: "" },
   ]);
 
   const [savedInvoices, setSavedInvoices] = React.useState<SavedInvoice[]>([]);
@@ -87,14 +90,14 @@ export function InvoiceGenerator() {
   }
 
   function addItem() {
-    setItems([...items, { quantity: "", description: "", unitPrice: "" }]);
+    setItems([...items, { item: "", quantity: "", description: "", unitPrice: "" }]);
   }
 
   function deleteItem(index: number) {
     const updatedItems = items.filter((_, itemIndex) => itemIndex !== index);
 
     if (updatedItems.length === 0) {
-      setItems([{ quantity: "", description: "", unitPrice: "" }]);
+      setItems([{ item: "", quantity: "", description: "", unitPrice: "" }]);
       return;
     }
 
@@ -140,11 +143,12 @@ export function InvoiceGenerator() {
     const nextNo = generateNextInvoiceNo();
     setInvoiceData({
       to: "",
+      toAddress: "",
       date: "",
       invoiceNo: nextNo,
       notes: "",
     });
-    setItems([{ quantity: "", description: "", unitPrice: "" }]);
+    setItems([{ item: "", quantity: "", description: "", unitPrice: "" }]);
   }
 
   function viewInvoice(invoice: SavedInvoice) {
@@ -349,6 +353,22 @@ export function InvoiceGenerator() {
                 />
               </div>
 
+              <div className="mb-4">
+                <label className={labelClass}>Client Address</label>
+                <textarea
+                  placeholder="Enter client address"
+                  value={invoiceData.toAddress}
+                  onChange={(e) =>
+                    setInvoiceData({
+                      ...invoiceData,
+                      toAddress: e.target.value,
+                    })
+                  }
+                  className={`${inputClass} min-h-20`}
+                  rows={2}
+                />
+              </div>
+
               <div className="mb-4 grid grid-cols-1 gap-4 md:grid-cols-2">
                 <div>
                   <label className={labelClass}>Invoice No.</label>
@@ -390,6 +410,9 @@ export function InvoiceGenerator() {
                     <thead>
                       <tr className="bg-gray-200">
                         <th className="border border-gray-500 px-2 py-2 text-left font-bold text-black">
+                          Item
+                        </th>
+                        <th className="border border-gray-500 px-2 py-2 text-left font-bold text-black">
                           Quantity
                         </th>
                         <th className="border border-gray-500 px-2 py-2 text-left font-bold text-black">
@@ -408,6 +431,18 @@ export function InvoiceGenerator() {
                     <tbody>
                       {items.map((item, index) => (
                         <tr key={index} className="bg-white">
+                          <td className="border border-gray-500 px-2 py-2">
+                            <input
+                              type="text"
+                              placeholder="Item name"
+                              value={item.item}
+                              onChange={(e) =>
+                                updateItem(index, "item", e.target.value)
+                              }
+                              className={inputClass}
+                            />
+                          </td>
+
                           <td className="border border-gray-500 px-2 py-2">
                             <input
                               type="number"
@@ -542,11 +577,19 @@ export function InvoiceGenerator() {
                 <p className="min-h-6 text-sm font-medium text-gray-900">
                   {invoiceData.to || "-"}
                 </p>
+                {invoiceData.toAddress && (
+                  <p className="mt-1 whitespace-pre-line text-sm text-gray-800">
+                    {invoiceData.toAddress}
+                  </p>
+                )}
               </div>
 
               <table className="mb-8 w-full border-collapse text-sm text-black">
                 <thead>
                   <tr className="bg-gray-200">
+                    <th className="border border-gray-600 px-3 py-2 text-left font-bold text-black">
+                      Item
+                    </th>
                     <th className="border border-gray-600 px-3 py-2 text-left font-bold text-black">
                       Quantity
                     </th>
@@ -569,6 +612,9 @@ export function InvoiceGenerator() {
 
                     return (
                       <tr key={index}>
+                        <td className="border border-gray-600 px-3 py-3 text-black">
+                          {item.item || "-"}
+                        </td>
                         <td className="border border-gray-600 px-3 py-3 text-black">
                           {item.quantity || "-"}
                         </td>
