@@ -1,7 +1,7 @@
 {
-  "name": "Sea May Enterprise Invoice Generator",
-  "short_name": "Sea May Invoice",
-  "description": "Simple invoice generator for Sea May Enterprise printing business",
+  "name": "Invoice Generator",
+  "short_name": "Invoice",
+  "description": "Simple invoice generator for printing business",
   "start_url": "/",
   "scope": "/",
   "icons": [
