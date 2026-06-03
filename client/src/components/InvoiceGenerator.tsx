@@ -7,6 +7,7 @@ type InvoiceItem = {
 };
 
 type CompanyProfile = {
+  name: string;
   address: string;
   phone: string;
   email: string;
@@ -42,6 +43,7 @@ const printingServices = [
 
 export function InvoiceGenerator() {
   const [companyProfile, setCompanyProfile] = React.useState<CompanyProfile>({
+    name: "",
     address: "",
     phone: "",
     email: "",
@@ -220,7 +222,7 @@ export function InvoiceGenerator() {
       <div className="no-print border-b border-gray-300 bg-white px-6 py-4">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4">
           <h1 className="text-xl font-bold text-black">
-            SEA MAY ENTERPRISE Invoice Generator
+            Invoice Generator
           </h1>
 
           <div className="flex gap-3">
@@ -250,6 +252,22 @@ export function InvoiceGenerator() {
               <h2 className="mb-6 text-lg font-bold text-black">
                 Company Profile
               </h2>
+
+              <div className="mb-4">
+                <label className={labelClass}>Company Name</label>
+                <input
+                  type="text"
+                  placeholder="Enter company name"
+                  value={companyProfile.name}
+                  onChange={(e) =>
+                    setCompanyProfile({
+                      ...companyProfile,
+                      name: e.target.value,
+                    })
+                  }
+                  className={inputClass}
+                />
+              </div>
 
               <div className="mb-4">
                 <label className={labelClass}>Company Address</label>
@@ -490,7 +508,7 @@ export function InvoiceGenerator() {
               <div className="mb-10 flex items-start justify-between border-b border-gray-400 pb-6">
                 <div>
                   <h1 className="text-2xl font-bold tracking-normal text-black">
-                    SEA MAY ENTERPRISE
+                    {companyProfile.name || "COMPANY NAME"}
                   </h1>
                   <div className="mt-2 max-w-sm text-sm leading-6 text-gray-800">
                     {companyProfile.address && (
@@ -596,7 +614,7 @@ export function InvoiceGenerator() {
               <div className="mt-20 border-t border-gray-400 pt-6 text-black">
                 <p className="mb-8 text-sm font-bold">Chop & Sign</p>
                 <div className="mb-3 h-16 border-b border-gray-700"></div>
-                <p className="text-sm font-bold">SEA MAY ENTERPRISE</p>
+                <p className="text-sm font-bold">{companyProfile.name || "COMPANY NAME"}</p>
                 <p className="text-xs font-semibold text-gray-800">
                   Authorized Signature
                 </p>
