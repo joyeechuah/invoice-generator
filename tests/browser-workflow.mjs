@@ -1,0 +1,239 @@
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { mkdir, readFile } from 'node:fs/promises';
+import { dirname, extname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright';
+
+const root = dirname(dirname(fileURLToPath(import.meta.url)));
+const artifacts = join(root, 'test-results');
+await mkdir(artifacts, { recursive: true });
+const quality = (name) => join(artifacts, name);
+const prefix = '/invoice-generator/';
+const mime = { '.html':'text/html', '.js':'text/javascript', '.css':'text/css', '.svg':'image/svg+xml',
+  '.png':'image/png', '.ico':'image/x-icon', '.webmanifest':'application/manifest+json' };
+const host = createServer(async (request, response) => {
+  try {
+    assert.ok(request.url.startsWith(prefix));
+    const file = request.url.slice(prefix.length) || 'index.html';
+    assert.ok(!file.includes('..'));
+    const content = await readFile(join(root, 'dist/public', file));
+    response.writeHead(200, { 'Content-Type': mime[extname(file)] ?? 'application/octet-stream' });
+    response.end(content);
+  } catch {
+    response.writeHead(404).end();
+  }
+});
+
+await new Promise((resolve) => host.listen(0, '127.0.0.1', resolve));
+const url = 'http://127.0.0.1:' + host.address().port + prefix;
+let browser;
+const failures = [];
+const key = 'seamay_invoice_book_v1';
+
+async function screen(width, height) {
+  const context = await browser.newContext({ viewport: { width, height }, acceptDownloads: true });
+  const page = await context.newPage();
+  page.setDefaultTimeout(6000);
+  page.on('pageerror', (error) => failures.push(error.message));
+  page.on('response', (response) => { if (response.status() >= 400) failures.push(response.url()); });
+  return page;
+}
+
+async function heading(page, name) {
+  await page.getByRole('heading', { name, exact: true }).waitFor();
+}
+async function notice(page, message) {
+  await page.getByRole('status').filter({ hasText: message }).waitFor();
+}
+async function item(page, index, description, quantity, price) {
+  const row = page.getByRole('group', { name: 'Item ' + index, exact: true });
+  await row.getByLabel('Description').fill(description);
+  await row.getByLabel('Quantity').fill(quantity);
+  await row.getByLabel('Unit price (RM)').fill(price);
+}
+async function archive(page, count) {
+  assert.equal(await page.locator('.archive-list li').count(), count);
+}
+async function acceptNextDialog(page) {
+  page.once('dialog', (dialog) => dialog.accept());
+}
+async function readLocal(page) {
+  return page.evaluate((key) => JSON.parse(localStorage.getItem(key)), key);
+}
+async function fits(page) {
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
+}
+
+try {
+  const channel = process.env.INVOICE_TEST_BROWSER;
+  browser = await chromium.launch({ channel, headless: true });
+  const desktop = await screen(1366, 900);
+  await desktop.goto(url);
+  await heading(desktop, 'Invoices');
+  assert.equal(await desktop.getByLabel('Invoice number').inputValue(), 'INV-001');
+  await desktop.getByLabel('Client name').fill('Test without business profile');
+  await item(desktop, 1, 'Printing', '1', '2.00');
+  await desktop.getByRole('button', { name: 'Save invoice', exact: true }).click();
+  await notice(desktop, 'Save your business profile');
+  assert.equal(await desktop.getByRole('button', { name: 'Print / Save PDF' }).count(), 0);
+  await desktop.getByLabel('Business name').fill('Example Print Studio');
+  await desktop.getByLabel('Business address').fill('12 Sample Lane\nSample Town');
+  await desktop.getByLabel('Phone').fill('03-0000 0000');
+  await desktop.getByLabel('Email', { exact: true }).fill('studio@example.com');
+  await desktop.getByRole('button', { name: 'Save business profile' }).click();
+  await notice(desktop, 'Business profile saved.');
+  await desktop.getByLabel('Client name').fill('Example Customer');
+  await desktop.getByLabel('Client address').fill('16 Sample Street');
+  await desktop.getByLabel('Invoice date').fill('2026-12-11');
+  await item(desktop, 1, 'Sticker printing', '0.5', '0.335');
+  await desktop.getByRole('button', { name: 'Save invoice', exact: true }).click();
+  await notice(desktop, 'Check item 1.');
+  await item(desktop, 1, 'Sticker printing', '0.5', '2.01');
+  await desktop.getByRole('button', { name: '+ Add item' }).click();
+  await item(desktop, 2, 'Design fee', '0.5', '2.01');
+  await desktop.getByLabel('Notes (optional)').fill('Thank you for your order.');
+  assert.match(await desktop.locator('.paper-total').innerText(), /2\.02/);
+  await fits(desktop);
+  await desktop.screenshot({ path: quality('invoice-desktop.png'), fullPage: true });
+
+  await desktop.getByRole('button', { name: 'Save invoice', exact: true }).click();
+  await heading(desktop, 'INV-001');
+  await archive(desktop, 1);
+  const original = (await readLocal(desktop)).invoices[0];
+  await desktop.getByRole('button', { name: 'Mark as paid' }).click();
+  await notice(desktop, 'marked as paid');
+  await desktop.getByRole('button', { name: 'Edit invoice' }).click();
+  await desktop.getByLabel('Notes (optional)').fill('Edited payment note.');
+  await desktop.getByRole('button', { name: 'Save changes' }).click();
+  await notice(desktop, 'Invoice changes saved.');
+  assert.equal((await readLocal(desktop)).invoices[0].id, original.id);
+  assert.equal((await readLocal(desktop)).invoices[0].status, 'Paid');
+  await archive(desktop, 1);
+
+  await desktop.evaluate(() => { window.print = () => { document.documentElement.dataset.printed = 'true'; }; });
+  await desktop.getByRole('button', { name: 'Print / Save PDF' }).click();
+  assert.equal(await desktop.locator('html').getAttribute('data-printed'), 'true');
+  await desktop.emulateMedia({ media: 'print' });
+  assert.equal(await desktop.locator('.archive').isVisible(), false);
+  await desktop.pdf({ path: quality('invoice-qa.pdf'), preferCSSPageSize: true, printBackground: true });
+  await desktop.emulateMedia({ media: 'screen' });
+
+  await desktop.getByRole('button', { name: 'Duplicate' }).click();
+  assert.equal(await desktop.getByLabel('Invoice number').inputValue(), 'INV-002');
+  await desktop.getByLabel('Invoice number').fill(' inv-001 ');
+  await desktop.getByRole('button', { name: 'Save invoice', exact: true }).click();
+  await notice(desktop, 'already in use');
+  await desktop.getByLabel('Invoice number').fill('INV-002');
+  await desktop.getByRole('button', { name: 'Save invoice', exact: true }).click();
+  await heading(desktop, 'INV-002');
+  const second = desktop.locator('.archive-list li').filter({ hasText: 'INV-002' });
+  await acceptNextDialog(desktop);
+  await second.getByRole('button', { name: 'Delete' }).click();
+  await notice(desktop, 'Invoice deleted.');
+  await archive(desktop, 1);
+  await desktop.reload();
+  assert.equal(await desktop.getByLabel('Invoice number').inputValue(), 'INV-003');
+  await desktop.getByRole('searchbox').fill('unmatched');
+  assert.equal(await desktop.getByText('No invoices match your search.').isVisible(), true);
+  await desktop.getByRole('searchbox').fill('example customer');
+  await archive(desktop, 1);
+
+  const download = desktop.waitForEvent('download');
+  await desktop.getByRole('button', { name: 'Download backup' }).click();
+  const file = await download;
+  assert.match(file.suggestedFilename(), /^invoice-backup-.+\.json$/);
+  await file.saveAs(quality('fixture-backup.json'));
+  const backup = JSON.parse(await readFile(quality('fixture-backup.json'), 'utf8'));
+  assert.equal(backup.book.invoices.length, 1);
+
+  const mobile = await screen(390, 844);
+  await mobile.goto(url);
+  await archive(mobile, 0);
+  await fits(mobile);
+  const input = mobile.getByLabel('Choose backup file');
+  await input.setInputFiles({ name: 'invalid.json', mimeType: 'application/json', buffer: Buffer.from('{}') });
+  await notice(mobile, 'could not be read as an Invoice Generator backup');
+  await input.setInputFiles(quality('fixture-backup.json'));
+  await mobile.getByRole('button', { name: 'Restore backup', exact: true }).click();
+  await notice(mobile, 'Backup restored.');
+  await archive(mobile, 1);
+  assert.equal((await readLocal(mobile)).profile.name, 'Example Print Studio');
+  assert.equal(await mobile.getByLabel('Invoice number').inputValue(), 'INV-003');
+  await input.setInputFiles(quality('fixture-backup.json'));
+  await mobile.getByRole('button', { name: 'Restore backup', exact: true }).click();
+  await notice(mobile, 'Backup restored.');
+  await archive(mobile, 1);
+
+  const conflict = structuredClone(backup);
+  conflict.book.invoices[0].status = 'Draft';
+  await input.setInputFiles({ name: 'conflict.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(conflict)) });
+  await mobile.getByRole('button', { name: 'Restore backup', exact: true }).click();
+  await notice(mobile, 'Backup conflict');
+  assert.equal((await readLocal(mobile)).invoices[0].status, 'Paid');
+  await mobile.getByRole('button', { name: 'Cancel restore' }).click();
+  await mobile.getByRole('button', { name: 'Open INV-001' }).click();
+  await heading(mobile, 'INV-001');
+  assert.match(await mobile.getByRole('article', { name: 'Invoice preview' }).innerText(), /Edited payment note/);
+  await fits(mobile);
+  await mobile.screenshot({ path: quality('invoice-mobile.png'), fullPage: true });
+
+  const legacy = await screen(320, 760);
+  await legacy.addInitScript(() => {
+    const invoice = {
+      id: 'legacy', invoiceData: { to:'Legacy Client', toAddress:'', date:'2026-06-01', invoiceNo:'INV-018', notes:'' },
+      items: [{ item:'', description:'Printing', quantity:'1', unitPrice:'4.50' }],
+      grandTotal: 4.50, status:'Unpaid', savedAt:'2026-06-01T00:00:00.000Z',
+    };
+    localStorage.setItem('seamay_invoices', JSON.stringify([invoice]));
+    localStorage.setItem('seamay_company_profile', JSON.stringify({ name:'Legacy Studio', address:'', phone:'', email:'' }));
+  });
+  await legacy.goto(url);
+  assert.equal(await legacy.getByLabel('Invoice number').inputValue(), 'INV-019');
+  await archive(legacy, 1);
+  await fits(legacy);
+  await legacy.getByRole('button', { name: 'Open INV-018' }).click();
+  await heading(legacy, 'INV-018');
+  assert.match(await legacy.locator('.paper-total').innerText(), /4\.50/);
+
+  const concurrent = await desktop.context().newPage();
+  await concurrent.goto(url);
+  await desktop.getByRole('button', { name: 'Open INV-001' }).click();
+  await desktop.getByRole('button', { name: 'Edit invoice' }).click();
+  await desktop.getByLabel('Notes (optional)').fill('Stale change');
+  await concurrent.getByRole('button', { name: 'Open INV-001' }).click();
+  await concurrent.getByRole('button', { name: 'Edit invoice' }).click();
+  await item(concurrent, 1, 'Sticker printing', '1', '4.00');
+  await concurrent.getByRole('button', { name: 'Save changes' }).click();
+  await notice(concurrent, 'Invoice changes saved.');
+  await desktop.locator('.profile-panel summary').click();
+  await desktop.getByLabel('Phone').fill('03-2222 0000');
+  await desktop.getByRole('button', { name: 'Save business profile' }).click();
+  await notice(desktop, 'Business profile saved.');
+  await desktop.getByRole('button', { name: 'Save changes' }).click();
+  await notice(desktop, 'changed in another tab');
+  assert.equal((await readLocal(desktop)).invoices[0].grandTotal, 5.01);
+  await acceptNextDialog(desktop);
+  await desktop.getByRole('button', { name: 'Open INV-001' }).click();
+  await heading(desktop, 'INV-001');
+  assert.match(await desktop.locator('.paper-total').innerText(), /5\.01/);
+  assert.equal((await readLocal(desktop)).invoices[0].issuer.phone, '03-0000 0000');
+
+  const long = await screen(1024, 768);
+  const longRecord = structuredClone(backup.book);
+  longRecord.invoices[0].items = Array.from({ length: 45 }, (_, index) =>
+    ({ item: '', quantity: '1', description: 'Line item ' + (index + 1), unitPrice: '1.00' }));
+  longRecord.invoices[0].grandTotal = 45;
+  await long.goto(url);
+  await long.evaluate(({ key, book }) => localStorage.setItem(key, JSON.stringify(book)), { key, book: longRecord });
+  await long.reload();
+  await long.getByRole('button', { name: 'Open INV-001' }).click();
+  await heading(long, 'INV-001');
+  await long.pdf({ path: quality('invoice-qa-long.pdf'), preferCSSPageSize: true, printBackground: true });
+
+  assert.deepEqual(failures, []);
+  console.log('PASS: built site at a project subpath; desktop and 390px/320px mobile; create, validate, round, mark paid, edit, print, duplicate, delete, reload, search, backup, restore, conflict prevention and legacy migration.');
+} finally {
+  await browser?.close();
+  await new Promise((resolve) => host.close(resolve));
+}

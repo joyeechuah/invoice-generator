@@ -22,9 +22,11 @@ npm run typecheck
 npm run build
 ```
 
-Open the loopback address printed by the development server. The test suite covers RM rounding, validation, invoice numbers, editing, original browser storage, and backup merging.
+Open the loopback address printed by the development server. The unit tests cover RM rounding, validation, invoice numbers, editing, original browser storage, and backup merging. After building, run `npx playwright install chromium` and `npm run test:browser` to exercise the invoice workflow in Chromium.
 
 ## Publish from GitHub
+
+GitHub Actions runs checks on Ubuntu and Windows. Enable GitHub Actions as the Pages source, then manually run **Invoice checks and Pages** on `main`. It deploys only after the checks pass.
 
 The static site builds to `dist/public`. The build supports a GitHub Pages project path or another static host. Publish only the source or build output and use fictional business details in screenshots. Keep invoice backup files and real customer details out of the repository.
 
