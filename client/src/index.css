@@ -140,7 +140,8 @@ textarea { resize: vertical; }
   .invoice-paper { min-height: 0; border: 0; box-shadow: none; color: #000; }
   .paper-table thead { display: table-header-group; }
   .paper-table th, .paper-table td { padding-block: 6px; }
-  .paper-notes h3 { break-after: avoid; }
+  .paper-closing { break-inside: avoid; }
+  .paper-total, .paper-notes, .paper-notes h3 { break-after: avoid; }
   .paper-notes p { orphans: 2; widows: 2; }
   .paper-table tr, .paper-total, .paper-heading, .paper-address { break-inside: avoid; }
 }

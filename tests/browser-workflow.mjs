@@ -4,6 +4,7 @@ import { mkdir, readFile } from 'node:fs/promises';
 import { dirname, extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
+import { extractText } from 'unpdf';
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const artifacts = join(root, 'test-results', process.env.INVOICE_TEST_BROWSER ?? 'chromium');
@@ -233,6 +234,42 @@ try {
   await heading(long, 'INV-001');
   await long.pdf({ path: quality('invoice-qa-long.pdf'), preferCSSPageSize: true, printBackground: true });
 
+
+  const boundaryBook = structuredClone(longRecord);
+  const boundaryInvoice = boundaryBook.invoices[0];
+  boundaryInvoice.items = Array.from({ length: 16 }, (_, index) => ({
+    item: '', quantity: '1000', unitPrice: '0.18',
+    description: index % 2 ? 'Double-sided full-colour flyers, folded and packed for local delivery' : 'Flyer printing',
+  }));
+  boundaryInvoice.grandTotal = 2880;
+  boundaryInvoice.invoiceData.notes = 'Payment within 30 days.\nQuote the invoice number when paying.';
+  await long.evaluate(({ key, book }) => localStorage.setItem(key, JSON.stringify(book)), { key, book: boundaryBook });
+  await long.reload();
+  await long.getByRole('button', { name: 'Open INV-001' }).click();
+  await heading(long, 'INV-001');
+  const boundaryPDF = await long.pdf({
+    path: quality('invoice-closing-boundary.pdf'), preferCSSPageSize: true, printBackground: true,
+  });
+  const { text: boundaryPages } = await extractText(new Uint8Array(boundaryPDF), { mergePages: false });
+  const signaturePage = boundaryPages.findIndex((text) => text.includes('Authorised Signature'));
+  assert.notEqual(signaturePage, -1);
+  assert.equal(signaturePage, boundaryPages.length - 1);
+  for (const expected of ['RM 2,880.00', 'Payment within 30 days.', 'Quote the invoice number when paying.']) {
+    assert.ok(boundaryPages[signaturePage].includes(expected), expected + ' missing from the signature page');
+  }
+
+  boundaryInvoice.invoiceData.notes = Array.from({ length: 85 }, (_, index) => 'Payment instruction line ' + (index + 1)).join('\n');
+  await long.evaluate(({ key, book }) => localStorage.setItem(key, JSON.stringify(book)), { key, book: boundaryBook });
+  await long.reload();
+  await long.getByRole('button', { name: 'Open INV-001' }).click();
+  await heading(long, 'INV-001');
+  const oversizedPDF = await long.pdf({ preferCSSPageSize: true, printBackground: true });
+  const { text: oversizedPages } = await extractText(new Uint8Array(oversizedPDF), { mergePages: false });
+  const noteLines = [...oversizedPages.join('\n').matchAll(/Payment instruction line (\d+)/g)];
+  assert.deepEqual(noteLines.map((line) => Number(line[1])), Array.from({ length: 85 }, (_, index) => index + 1));
+  const oversizedFinalPage = oversizedPages.at(-1);
+  assert.ok(oversizedFinalPage.includes('Payment instruction line 85'));
+  assert.ok(oversizedFinalPage.includes('Authorised Signature'));
 
   const traditional = await screen(1440, 1000);
   await traditional.goto(url);

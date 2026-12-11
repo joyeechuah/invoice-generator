@@ -63,15 +63,17 @@ export function InvoicePreview({ issuer, details, items, record, language }: {
           {!rows.length && <tr><td colSpan={4} className="paper-empty">{label('paperEmpty')}</td></tr>}
         </tbody>
       </table>
-      <div className="paper-total"><span>{label('paperTotal')}</span><strong>{record ? invoiceTotal(record) : money(totals.total / 100)}</strong></div>
-      {details.notes.trim() && <div className="paper-notes"><h3>{label('notes')}</h3><p>{details.notes}</p></div>}
-      <section className="paper-signature">
-        {printReference && <p className="paper-print-reference">{printReference}</p>}
-        <h3>{label('paperChop')}</h3>
-        <div className="paper-signature-space" aria-hidden="true" />
-        {issuer.name && <p className="paper-signature-issuer">{issuer.name}</p>}
-        <p>{label('paperSignature')}</p>
-      </section>
+      <div className="paper-closing">
+        <div className="paper-total"><span>{label('paperTotal')}</span><strong>{record ? invoiceTotal(record) : money(totals.total / 100)}</strong></div>
+        {details.notes.trim() && <div className="paper-notes"><h3>{label('notes')}</h3><p>{details.notes}</p></div>}
+        <section className="paper-signature">
+          {printReference && <p className="paper-print-reference">{printReference}</p>}
+          <h3>{label('paperChop')}</h3>
+          <div className="paper-signature-space" aria-hidden="true" />
+          {issuer.name && <p className="paper-signature-issuer">{issuer.name}</p>}
+          <p>{label('paperSignature')}</p>
+        </section>
+      </div>
     </article>
   );
 }
