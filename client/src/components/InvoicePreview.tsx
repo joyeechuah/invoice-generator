@@ -1,39 +1,47 @@
 import { calculate, isBlank, validDate, type CompanyProfile, type InvoiceDetails, type InvoiceItem, type SavedInvoice } from '../lib/invoice-book';
-
-const currency = new Intl.NumberFormat('en-MY', { style: 'currency', currency: 'MYR', currencyDisplay: 'narrowSymbol' });
-export const money = (amount: number) => currency.format(amount);
+import { formatMoney as money, formatPrintedDate, translate, type Language, type Message, type PrintLanguage } from '../lib/language';
 
 const legacyAmountText = (amount: number) => money(Number(amount.toFixed(2)));
 export const invoiceTotal = (record: SavedInvoice) =>
   record.issuer && !record.legacyPricing ? money(record.grandTotal) : legacyAmountText(record.grandTotal);
 
-export function displayDate(value: string) {
+export function displayDate(value: string, language: Language) {
   return validDate(value)
-    ? new Intl.DateTimeFormat('en-MY', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(value + 'T00:00:00Z'))
+    ? new Intl.DateTimeFormat(language === 'en' ? 'en-MY' : 'zh-Hant-MY', {
+      day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC',
+    }).format(new Date(value + 'T00:00:00Z'))
     : value;
 }
 
-export function InvoicePreview({ issuer, details, items, record }: {
-  issuer: CompanyProfile; details: InvoiceDetails; items: InvoiceItem[]; record?: SavedInvoice;
+function printLabel(language: PrintLanguage, key: Message) {
+  return language === 'bilingual'
+    ? <>{translate('en')(key)} <span lang="zh-Hant">{translate('zh-Hant')(key)}</span></>
+    : translate(language)(key);
+}
+
+export function InvoicePreview({ issuer, details, items, record, language }: {
+  issuer: CompanyProfile; details: InvoiceDetails; items: InvoiceItem[]; record?: SavedInvoice; language: PrintLanguage;
 }) {
   const rows = items.filter((row) => !isBlank(row));
   const totals = calculate(rows);
   const isLegacy = record && (!record.issuer || record.legacyPricing);
+  const docLanguage = language === 'bilingual' ? 'en' : language;
+  const label = (key: Message) => printLabel(language, key);
   return (
-    <article className="invoice-paper" aria-label="Invoice preview">
+    <article className="invoice-paper" lang={docLanguage} aria-label={translate(docLanguage)('preview')}>
       <div className="paper-heading">
-        <div><h2>{issuer.name || 'Your business'}</h2>
+        <div><h2>{issuer.name || label('yourBusiness')}</h2>
           <p>{issuer.address}</p>
           {(issuer.phone || issuer.email) && <p>{[issuer.phone, issuer.email].filter(Boolean).join(' · ')}</p>}
         </div>
-        <div><strong className="paper-title">Invoice</strong><p>{details.invoiceNo || '—'}</p></div>
+        <div><strong className="paper-title">{label('paperInvoice')}</strong><p>{details.invoiceNo || '—'}</p></div>
       </div>
       <dl className="paper-address">
-        <div><dt>Bill to</dt><dd>{details.to || 'Client name'}</dd>{details.toAddress && <dd>{details.toAddress}</dd>}</div>
-        <div><dt>Invoice date</dt><dd>{displayDate(details.date) || '—'}</dd></div>
+        <div><dt>{label('billTo')}</dt><dd>{details.to || label('clientName')}</dd>{details.toAddress && <dd>{details.toAddress}</dd>}</div>
+        <div><dt>{label('date')}</dt><dd>{validDate(details.date) ? formatPrintedDate(details.date) : details.date || '—'}</dd></div>
       </dl>
       <table className="paper-table">
-        <thead><tr><th scope="col">Description</th><th scope="col">Qty</th><th scope="col">Unit price</th><th scope="col">Amount</th></tr></thead>
+        <thead><tr><th scope="col">{label('description')}</th><th scope="col">{label('paperQty')}</th><th scope="col">{label('paperPrice')}</th><th scope="col">{label('paperAmount')}</th></tr></thead>
         <tbody>
           {rows.map((row, index) => {
             const line = totals.lines[index];
@@ -47,11 +55,11 @@ export function InvoicePreview({ issuer, details, items, record }: {
               </tr>
             );
           })}
-          {!rows.length && <tr><td colSpan={4} className="paper-empty">Your line items will appear here.</td></tr>}
+          {!rows.length && <tr><td colSpan={4} className="paper-empty">{label('paperEmpty')}</td></tr>}
         </tbody>
       </table>
-      <div className="paper-total"><span>Total</span><strong>{record ? invoiceTotal(record) : money(totals.total / 100)}</strong></div>
-      {details.notes.trim() && <div className="paper-notes"><h3>Notes</h3><p>{details.notes}</p></div>}
+      <div className="paper-total"><span>{label('paperTotal')}</span><strong>{record ? invoiceTotal(record) : money(totals.total / 100)}</strong></div>
+      {details.notes.trim() && <div className="paper-notes"><h3>{label('notes')}</h3><p>{details.notes}</p></div>}
     </article>
   );
 }

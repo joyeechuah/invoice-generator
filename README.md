@@ -10,6 +10,8 @@ Use the same browser profile and site address each time. Invoices and the busine
 - To restore, choose the JSON file and select **Restore backup**. Identical records are skipped. A conflict stops the entire restore. If a saved business profile is already present, it is kept.
 - If this version is served at the same address as the original Mimo app, it reads the old invoice and profile data automatically. Old invoices keep their stored totals and original numbers. If two legacy records share a number, give the invoice a unique number when editing it. The original app did not retain the issuer on each invoice, so those invoices show the current business profile until edited and saved. A GitHub Pages deployment starts with its own browser storage. If the original Mimo address already has records, keep it accessible until those records have been exported from that address.
 
+[繁體中文使用指南](docs/GUIDE-zh-Hant.md) · [Project roadmap](docs/ROADMAP.md)
+
 ## Develop and verify
 
 Use Node.js 22 or later.

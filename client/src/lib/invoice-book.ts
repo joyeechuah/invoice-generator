@@ -1,9 +1,11 @@
+import { InvoiceMessage, isPrintLanguage, printLanguageFor, type PrintLanguage } from './language.ts';
+
 export type InvoiceItem = { item: string; description: string; quantity: string; unitPrice: string };
 export type CompanyProfile = { name: string; address: string; phone: string; email: string };
 export type InvoiceDetails = { to: string; toAddress: string; date: string; invoiceNo: string; notes: string };
 export type SavedInvoice = {
   id: string; invoiceData: InvoiceDetails; items: InvoiceItem[]; grandTotal: number;
-  status: 'Draft' | 'Unpaid' | 'Paid'; savedAt: string; issuer?: CompanyProfile; legacyPricing?: true;
+  status: 'Draft' | 'Unpaid' | 'Paid'; savedAt: string; issuer?: CompanyProfile; legacyPricing?: true; printLanguage?: PrintLanguage;
 };
 export type InvoiceBook = { profile: CompanyProfile; invoices: SavedInvoice[]; lastNumber: string };
 
@@ -64,7 +66,8 @@ function parseInvoices(value: unknown): SavedInvoice[] {
     const invoiceData = strings(row.invoiceData, detailFields);
     const items = row.items.map((item) => strings(item, itemFields));
     const issuer = row.issuer === undefined ? undefined : strings(row.issuer, profileFields);
-    const { legacyPricing } = row;
+    const { legacyPricing, printLanguage } = row;
+    if (printLanguage !== undefined && !isPrintLanguage(printLanguage)) throw new Error('Invalid print language.');
     if (legacyPricing !== undefined && legacyPricing !== true) throw new Error('Invalid pricing mode.');
     if (issuer && !legacyPricing) {
       validateDetails(invoiceData);
@@ -73,7 +76,7 @@ function parseInvoices(value: unknown): SavedInvoice[] {
     }
     return {
       id, invoiceData, items, grandTotal, status, savedAt,
-      ...(issuer ? { issuer } : {}), ...(legacyPricing === true ? { legacyPricing } : {}),
+      ...(issuer ? { issuer } : {}), ...(legacyPricing === true ? { legacyPricing } : {}), ...(isPrintLanguage(printLanguage) ? { printLanguage } : {}),
     };
   });
 }
@@ -115,11 +118,12 @@ export function mergeBooks(current: InvoiceBook, incoming: InvoiceBook): Invoice
   const byId = new Map(invoices.map((invoice) => [invoice.id, invoice]));
   const existingNumbers = new Set(invoices.map((invoice) => numberKey(invoice.invoiceData.invoiceNo)));
   const addedNumbers = new Map<string, SavedInvoice>();
+  const comparison = (invoice: SavedInvoice) => JSON.stringify({ ...invoice, printLanguage: printLanguageFor(invoice) });
   for (const invoice of incoming.invoices) {
     const existing = byId.get(invoice.id);
     if (existing) {
-      if (JSON.stringify(existing) !== JSON.stringify(invoice)) {
-        throw new Error('Backup conflict for ' + invoice.invoiceData.invoiceNo + '. The existing invoice was kept.');
+      if (comparison(existing) !== comparison(invoice)) {
+        throw new InvoiceMessage('conflict', { number: invoice.invoiceData.invoiceNo });
       }
       continue;
     }
@@ -127,7 +131,7 @@ export function mergeBooks(current: InvoiceBook, incoming: InvoiceBook): Invoice
     const added = addedNumbers.get(number);
     // Older versions could save duplicate numbers. Keep that original history together.
     if (existingNumbers.has(number) || (added && (added.issuer || invoice.issuer))) {
-      throw new Error('Backup conflict for ' + invoice.invoiceData.invoiceNo + '. The existing invoice was kept.');
+      throw new InvoiceMessage('conflict', { number: invoice.invoiceData.invoiceNo });
     }
     invoices.push(invoice);
     addedNumbers.set(number, invoice);
@@ -170,34 +174,35 @@ export function validDate(value: string) {
 
 function validateDetails(details: InvoiceDetails) {
   if (!details.to.trim() || !validDate(details.date) || !details.invoiceNo.trim()) {
-    throw new Error('Enter a client name, a valid invoice date and an invoice number.');
+    throw new InvoiceMessage('badDetails');
   }
 }
 
 function validateItems(items: InvoiceItem[]) {
-  if (!items.length) throw new Error('Add at least one invoice item.');
+  if (!items.length) throw new InvoiceMessage('noItems');
   items.forEach((item, index) => {
     const quantity = scaled(item.quantity, 3);
     if (!item.description.trim() || quantity === null || quantity === 0 || lineAmount(item) === null) {
-      throw new Error('Check item ' + (index + 1) + '. Enter a description, a positive quantity (up to 3 decimal places) and a valid price (up to 2 decimal places).');
+      throw new InvoiceMessage('badItem', { n: index + 1 });
     }
   });
-  if (calculate(items).total > 99999999999) throw new Error('The invoice total is too large.');
+  if (calculate(items).total > 99999999999) throw new InvoiceMessage('largeTotal');
 }
 
 export function saveInvoice(book: InvoiceBook, details: InvoiceDetails, rows: InvoiceItem[],
-  editingId: string | undefined, id: string, timestamp: string): InvoiceBook {
+  editingId: string | undefined, id: string, timestamp: string, printLanguage?: PrintLanguage): InvoiceBook {
   const items = rows.filter((row) => !isBlank(row));
   validateDetails(details);
   const existing = book.invoices.find((invoice) => invoice.id === editingId);
-  if (editingId && !existing) throw new Error('This invoice is no longer in your records.');
+  if (editingId && !existing) throw new InvoiceMessage('missingInvoice');
   const normalized = numberKey(details.invoiceNo);
   if (book.invoices.some((invoice) => invoice.id !== editingId && numberKey(invoice.invoiceData.invoiceNo) === normalized)) {
-    throw new Error('That invoice number is already in use. Enter a unique number.');
+    throw new InvoiceMessage('duplicateNumber');
   }
   const preservePricing = existing && (!existing.issuer || existing.legacyPricing) &&
     JSON.stringify(existing.items.filter((item) => !isBlank(item))) === JSON.stringify(items);
   if (!preservePricing) validateItems(items);
+  const savedLanguage = printLanguage ?? existing?.printLanguage;
   const invoice: SavedInvoice = {
     id: existing?.id ?? id,
     invoiceData: { ...details, to: details.to.trim(), invoiceNo: details.invoiceNo.trim() },
@@ -205,6 +210,7 @@ export function saveInvoice(book: InvoiceBook, details: InvoiceDetails, rows: In
     grandTotal: preservePricing ? existing.grandTotal : calculate(items).total / 100,
     status: existing?.status ?? 'Unpaid', savedAt: existing?.savedAt ?? timestamp,
     issuer: { ...(existing?.issuer ?? book.profile) }, ...(preservePricing ? { legacyPricing: true } : {}),
+    ...(savedLanguage ? { printLanguage: savedLanguage } : {}),
   };
   return {
     ...book,
