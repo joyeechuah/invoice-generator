@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  calculate, emptyBook, mergeBooks, nextNumber, readBackup, readBook, saveInvoice,
+  calculate, emptyBook, historicalLineTotal, makeBackup, mergeBooks, nextNumber, readBackup, readBook, saveInvoice,
   type InvoiceBook, type InvoiceDetails, type InvoiceItem,
 } from '../client/src/lib/invoice-book.ts';
 
@@ -99,4 +99,83 @@ test('increments invoice numbers beyond the JavaScript safe integer range withou
   assert.equal(nextNumber(book), 'INV-9007199254740992');
   const next = saveInvoice(book, { ...high, invoiceNo: nextNumber(book) }, [item], undefined, 'higher', '2026-12-11');
   assert.equal(nextNumber(next), 'INV-9007199254740993');
+});
+
+const legacyId = '1720000000000';
+const legacyDate = new Date(Number(legacyId)).toISOString();
+const oldItems = [{ description: 'Flyers', quantity: '1.5', unitPrice: '2.01' }];
+const oldDetails = { to: 'Sample client', date: '2026-05-01', invoiceNo: 'INV-017', notes: '' };
+const oldRecord = { id: legacyId, items: oldItems, grandTotal: 3.015, savedAt: legacyDate };
+const stored = (entries: Record<string, unknown>) => ({
+  getItem: (key: string) => Object.hasOwn(entries, key) ? JSON.stringify(entries[key]) : null,
+});
+
+test('reads older profile, client and item fields without changing stored totals or numbers', () => {
+  const book = readBook(stored({
+    seamay_invoices: [{ ...oldRecord, invoiceData: oldDetails, status: 'Paid' }],
+    seamay_company_profile: { address: 'Sample address', phone: '', email: '', unknown: 'ignored' },
+  }));
+  assert.deepEqual(book.profile, { name: '', address: 'Sample address', phone: '', email: '' });
+  assert.deepEqual(book.invoices[0].invoiceData, { ...oldDetails, toAddress: '' });
+  assert.equal(book.invoices[0].items[0].item, '');
+  assert.equal(book.invoices[0].grandTotal, 3.015);
+  assert.equal(book.invoices[0].status, 'Paid');
+  assert.equal(nextNumber(book), 'INV-018');
+});
+
+test('preserves embedded issuer and partial payment and defaults only historical records without status to Draft', () => {
+  const book = readBook(stored({ seamay_invoices: [
+    { ...oldRecord, formData: { ...oldDetails, companyAddress: 'Printed issuer address', phone: '03-0000 0000', email: 'office@example.com', paymentStatus: 'Partial' } },
+    { ...oldRecord, id: 'other', invoiceData: { ...oldDetails, companyAddress: 'Another issuer address' } },
+  ] }));
+  assert.equal(book.invoices[0].status, 'Partial');
+  assert.equal(book.invoices[0].issuer?.address, 'Printed issuer address');
+  assert.equal(book.invoices[0].issuer?.email, 'office@example.com');
+  assert.equal(book.invoices[0].invoiceData.toAddress, '');
+  assert.equal(book.invoices[1].status, 'Draft');
+  assert.equal(book.invoices[1].issuer?.address, 'Another issuer address');
+  assert.deepEqual(mergeBooks(emptyBook(), readBackup(makeBackup(book))), book);
+});
+
+test('reads the first numeric format alongside newer records and derives only its missing total and save date', () => {
+  const book = readBook(stored({
+    'sea-may-invoices': [{
+      ...oldDetails, id: legacyId, items: [{ id: 'line', description: 'Flyers', quantity: 1.5, unitPrice: 2.01 }],
+      paymentStatus: 'Unpaid', companyAddress: 'Original address', companyPhone: '', companyEmail: '',
+    }],
+    seamay_invoices: [{ ...oldRecord, invoiceData: oldDetails, status: 'Paid' }],
+  }));
+  assert.equal(book.invoices.length, 2);
+  assert.notEqual(book.invoices[0].id, book.invoices[1].id);
+  assert.equal(book.invoices[0].savedAt, legacyDate);
+  assert.equal(book.invoices[0].grandTotal, 1.5 * 2.01);
+  assert.equal(book.invoices[0].items[0].quantity, '1.5');
+  assert.equal(book.invoices[0].items[0].item, '');
+  assert.equal(book.invoices[0].issuer?.address, 'Original address');
+  assert.equal(nextNumber(book), 'INV-018');
+  assert.deepEqual(readBackup(makeBackup(book)), book);
+});
+
+test('rejects damaged old values and never falls back from a damaged current book', () => {
+  const record = { ...oldRecord, invoiceData: oldDetails, status: 'Paid' };
+  assert.throws(() => readBook(stored({ seamay_invoices: [{ ...record, grandTotal: null }] })));
+  assert.throws(() => readBook(stored({ seamay_invoices: [{ ...record, status: 'Invalid' }] })));
+  assert.throws(() => readBook(stored({ seamay_invoices: [{ ...record, items: [{ ...oldItems[0], unitPrice: null }] }] })));
+  assert.throws(() => readBook(stored({ seamay_company_profile: {} })));
+  assert.throws(() => readBook(stored({ seamay_invoices: [record], seamay_invoice_book_v1: {} })));
+  assert.throws(() => readBook(stored({ 'sea-may-invoices': {}, seamay_invoices: [record] })));
+});
+
+test('keeps signed historical amounts and historical Number-based line arithmetic', () => {
+  const book = readBook(stored({ seamay_invoices: [{
+    ...oldRecord, invoiceData: { ...oldDetails, toAddress: '' }, status: 'Unpaid',
+    items: [{ item: '', description: 'Credit adjustment', quantity: '-2', unitPrice: '1.25' }],
+    grandTotal: -2.5,
+  }] }));
+  const original = book.invoices[0];
+  assert.equal(original.legacyPricing, 'unclamped');
+  assert.equal(historicalLineTotal(original.items[0], original.legacyPricing), -2.5);
+  const updated = saveInvoice(book, { ...original.invoiceData, notes: 'Original amount retained' }, original.items, original.id, 'unused', legacyDate);
+  assert.equal(updated.invoices[0].grandTotal, -2.5);
+  assert.deepEqual(readBackup(makeBackup(updated)), updated);
 });

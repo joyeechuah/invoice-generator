@@ -103,7 +103,7 @@ textarea { resize: vertical; }
 .record-actions { display: flex; gap: 3px; flex-wrap: wrap; }
 .status { display: inline-block; border-radius: 999px; padding: 4px 9px; background: #e8eeeb; font-size: .75rem; font-weight: 700; }
 .status.paid { background: #dfeee3; color: #215138; }
-.status.unpaid { background: #fbefd4; color: #694a13; }
+.status.unpaid, .status.partial { background: #fbefd4; color: #694a13; }
 .empty { padding-block: 21px 5px; }
 .search { width: min(240px, 50%); }
 .backup { display: flex; justify-content: space-between; gap: 12px; align-items: center; flex-wrap: wrap; }

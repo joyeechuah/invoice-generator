@@ -23,6 +23,7 @@ export default {
   "edit": "Edit invoice",
   "unavailable": "Invoice unavailable",
   "Draft": "Draft",
+  "Partial": "Partially paid",
   "Unpaid": "Unpaid",
   "Paid": "Paid",
   "client": "Client",
