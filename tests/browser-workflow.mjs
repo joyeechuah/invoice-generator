@@ -258,18 +258,22 @@ try {
     assert.ok(boundaryPages[signaturePage].includes(expected), expected + ' missing from the signature page');
   }
 
-  boundaryInvoice.invoiceData.notes = Array.from({ length: 85 }, (_, index) => 'Payment instruction line ' + (index + 1)).join('\n');
-  await long.evaluate(({ key, book }) => localStorage.setItem(key, JSON.stringify(book)), { key, book: boundaryBook });
-  await long.reload();
-  await long.getByRole('button', { name: 'Open INV-001' }).click();
-  await heading(long, 'INV-001');
-  const oversizedPDF = await long.pdf({ preferCSSPageSize: true, printBackground: true });
-  const { text: oversizedPages } = await extractText(new Uint8Array(oversizedPDF), { mergePages: false });
-  const noteLines = [...oversizedPages.join('\n').matchAll(/Payment instruction line (\d+)/g)];
-  assert.deepEqual(noteLines.map((line) => Number(line[1])), Array.from({ length: 85 }, (_, index) => index + 1));
-  const oversizedFinalPage = oversizedPages.at(-1);
-  assert.ok(oversizedFinalPage.includes('Payment instruction line 85'));
-  assert.ok(oversizedFinalPage.includes('Authorised Signature'));
+  for (const count of [85, 96]) {
+    const notes = Array.from({ length: count }, (_, index) => 'Payment instruction line ' + (index + 1));
+    const closingNote = 'Quote the invoice number when paying.';
+    boundaryInvoice.invoiceData.notes = notes.concat(closingNote).join('\n');
+    await long.evaluate(({ key, book }) => localStorage.setItem(key, JSON.stringify(book)), { key, book: boundaryBook });
+    await long.reload();
+    await long.getByRole('button', { name: 'Open INV-001' }).click();
+    await heading(long, 'INV-001');
+    const oversizedPDF = await long.pdf({ preferCSSPageSize: true, printBackground: true });
+    const { text: oversizedPages } = await extractText(new Uint8Array(oversizedPDF), { mergePages: false });
+    const noteLines = [...oversizedPages.join('\n').matchAll(/Payment instruction line (\d+)/g)];
+    assert.deepEqual(noteLines.map((line) => Number(line[1])), Array.from({ length: count }, (_, index) => index + 1));
+    const oversizedFinalPage = oversizedPages.at(-1);
+    assert.ok(oversizedFinalPage.includes(closingNote), count + ' note lines: final note missing from signature page');
+    assert.ok(oversizedFinalPage.includes('Authorised Signature'));
+  }
 
   const traditional = await screen(1440, 1000);
   await traditional.goto(url);

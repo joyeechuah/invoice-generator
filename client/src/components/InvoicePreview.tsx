@@ -21,9 +21,24 @@ function printLabel(language: PrintLanguage, key: Message) {
     : translate(language)(key);
 }
 
+function splitNotes(notes: string) {
+  const text = notes.trimEnd();
+  const lineStart = text.lastIndexOf('\n') + 1;
+  const fullLine = text.slice(lineStart);
+  const characters = Array.from(fullLine);
+  // A very long final line must be able to flow with the rest of the notes.
+  if (characters.length > 800) {
+    const tailOffset = characters.length - 160;
+    return [text.slice(0, lineStart) + characters.slice(0, tailOffset).join(''), characters.slice(tailOffset).join('')];
+  }
+  const earlier = lineStart ? text.slice(0, lineStart - 1).replace(/\r$/, '') : '';
+  return [earlier, fullLine];
+}
+
 export function InvoicePreview({ issuer, details, items, record, language }: {
   issuer: CompanyProfile; details: InvoiceDetails; items: InvoiceItem[]; record?: SavedInvoice; language: PrintLanguage;
 }) {
+  const [earlierNotes, finalNote] = splitNotes(details.notes);
   const rows = items.filter((row) => !isBlank(row));
   const totals = calculate(rows);
   const isLegacy = record && (!record.issuer || record.legacyPricing);
@@ -65,14 +80,19 @@ export function InvoicePreview({ issuer, details, items, record, language }: {
       </table>
       <div className="paper-closing">
         <div className="paper-total"><span>{label('paperTotal')}</span><strong>{record ? invoiceTotal(record) : money(totals.total / 100)}</strong></div>
-        {details.notes.trim() && <div className="paper-notes"><h3>{label('notes')}</h3><p>{details.notes}</p></div>}
-        <section className="paper-signature">
-          {printReference && <p className="paper-print-reference">{printReference}</p>}
-          <h3>{label('paperChop')}</h3>
-          <div className="paper-signature-space" aria-hidden="true" />
-          {issuer.name && <p className="paper-signature-issuer">{issuer.name}</p>}
-          <p>{label('paperSignature')}</p>
-        </section>
+        {earlierNotes && <div className="paper-notes"><h3>{label('notes')}</h3><p>{earlierNotes}</p></div>}
+        <div className="paper-signoff">
+          {finalNote && (earlierNotes
+            ? <p className="paper-notes-tail">{finalNote}</p>
+            : <div className="paper-notes"><h3>{label('notes')}</h3><p>{finalNote}</p></div>)}
+          <section className="paper-signature">
+            {printReference && <p className="paper-print-reference">{printReference}</p>}
+            <h3>{label('paperChop')}</h3>
+            <div className="paper-signature-space" aria-hidden="true" />
+            {issuer.name && <p className="paper-signature-issuer">{issuer.name}</p>}
+            <p>{label('paperSignature')}</p>
+          </section>
+        </div>
       </div>
     </article>
   );
