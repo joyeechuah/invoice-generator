@@ -142,5 +142,6 @@ export default {
   "paneSwitch": "Show the form or the preview",
   "paneEdit": "Edit",
   "paneDetails": "Details",
-  "panePreview": "Preview"
+  "panePreview": "Preview",
+  "profileConflict": "The business profile was changed in another tab. Your changes are still in the form: check them and save again to keep them."
 } as const;

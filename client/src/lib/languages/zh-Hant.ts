@@ -142,5 +142,6 @@ export default {
   "paneSwitch": "顯示表單或預覽",
   "paneEdit": "編輯",
   "paneDetails": "詳情",
-  "panePreview": "預覽"
+  "panePreview": "預覽",
+  "profileConflict": "公司資料已在另一個分頁更新。你的修改仍在表單中，請檢查後再次儲存。"
 } as const;

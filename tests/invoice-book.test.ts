@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  calculate, detailProblems, emptyBook, historicalLineTotal, issuerFor, itemProblems, makeBackup, mergeBooks, nextNumber, readBackup, readBook, saveInvoice,
+  calculate, detailProblems, emptyBook, historicalLineTotal, issuerFor, itemProblems, makeBackup, mergeBooks, mergeProfile, nextNumber, readBackup, readBook, requireInvoice, saveInvoice,
   type InvoiceBook, type InvoiceDetails, type InvoiceItem,
 } from '../client/src/lib/invoice-book.ts';
+import { InvoiceMessage } from '../client/src/lib/language.ts';
 
 const details: InvoiceDetails = {
   to: 'Sample Customer', toAddress: '', date: '2026-12-11', invoiceNo: 'INV-018', notes: '',
@@ -152,6 +153,23 @@ test('preserves embedded issuer and partial payment and defaults only historical
   assert.equal(book.invoices[1].status, 'Draft');
   assert.equal(book.invoices[1].issuer?.address, 'Another issuer address');
   assert.deepEqual(mergeBooks(emptyBook(), readBackup(makeBackup(book))), book);
+});
+
+test('keeps another tab\'s profile changes and stops when both tabs changed the same field', () => {
+  const base = { name: 'Sample Studio', address: '1 Road', phone: '07-111', email: 'a@example.com' };
+  const latest = { ...base, phone: '07-222' };
+  assert.deepEqual(mergeProfile(base, { ...base, email: 'b@example.com' }, latest), { ...base, phone: '07-222', email: 'b@example.com' });
+  assert.deepEqual(mergeProfile(base, { ...base, phone: '07-222' }, latest), latest);
+  assert.deepEqual(mergeProfile(base, base, latest), latest);
+  assert.throws(() => mergeProfile(base, { ...base, phone: '07-333' }, latest), (error) => error instanceof InvoiceMessage && error.key === 'profileConflict');
+  // After a conflict the tab reloads storage, so saving again is a deliberate overwrite.
+  assert.equal(mergeProfile(latest, { ...base, phone: '07-333' }, latest).phone, '07-333');
+});
+
+test('refuses to act on an invoice another tab removed', () => {
+  const book = saved();
+  assert.doesNotThrow(() => requireInvoice(book, book.invoices[0].id));
+  assert.throws(() => requireInvoice(book, 'removed'), (error) => error instanceof InvoiceMessage && error.key === 'missingInvoice');
 });
 
 test('reads the first numeric format alongside newer records and derives only its missing total and save date', () => {

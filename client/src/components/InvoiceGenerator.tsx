@@ -1,6 +1,6 @@
 import * as React from 'react';
 import {
-  blankItem, bookKey, calculate, detailProblems, emptyBook, isBlank, issuerFor, itemProblems, makeBackup, mergeBooks, nextNumber, readBackup, readBook,
+  blankItem, bookKey, calculate, detailProblems, emptyBook, isBlank, issuerFor, itemProblems, mergeProfile, requireInvoice, makeBackup, mergeBooks, nextNumber, readBackup, readBook,
   saveInvoice,
   type CompanyProfile, type DetailField, type InvoiceBook, type ItemField, type InvoiceDetails, type InvoiceItem, type SavedInvoice,
 } from '../lib/invoice-book';
@@ -291,19 +291,33 @@ export function InvoiceGenerator() {
     return saveInvoice(latest, details, items, selectedId, crypto.randomUUID(), new Date().toISOString(), printLanguage);
   }
 
+  /** After another tab removed the open invoice, leave it rather than show an invoice that no longer exists. */
+  function leaveIfGone(invoice: SavedInvoice, latest: InvoiceBook | undefined) {
+    // Unsaved edits stay in the form; saving them then reports that the invoice is gone.
+    if (latest && !dirty && selectedId === invoice.id && !latest.invoices.some((entry) => entry.id === invoice.id)) reset(latest);
+  }
+
   async function setPaid(invoice: SavedInvoice) {
-    await commit((latest) => ({
-      ...latest, invoices: latest.invoices.map((entry) => entry.id === invoice.id ? { ...entry, status: 'Paid' } : entry),
-    }), t('paidNotice', { number: invoice.invoiceData.invoiceNo }));
+    let latestSeen: InvoiceBook | undefined;
+    await commit((latest) => {
+      latestSeen = latest;
+      requireInvoice(latest, invoice.id);
+      return { ...latest, invoices: latest.invoices.map((entry) => entry.id === invoice.id ? { ...entry, status: 'Paid' } : entry) };
+    }, t('paidNotice', { number: invoice.invoiceData.invoiceNo }));
+    leaveIfGone(invoice, latestSeen);
   }
 
   async function removeInvoice(invoice: SavedInvoice) {
     if (!window.confirm(t('deleteConfirm', { number: invoice.invoiceData.invoiceNo }))) return;
-    const updated = await commit((latest) => ({
-      ...latest, invoices: latest.invoices.filter((entry) => entry.id !== invoice.id),
-    }), t('deleted'));
-    if (updated && selectedId === invoice.id) reset(updated);
-    else if (updated && !dirty && mode === 'new') reset(updated);
+    let latestSeen: InvoiceBook | undefined;
+    const updated = await commit((latest) => {
+      latestSeen = latest;
+      requireInvoice(latest, invoice.id);
+      return { ...latest, invoices: latest.invoices.filter((entry) => entry.id !== invoice.id) };
+    }, t('deleted'));
+    if (!updated) leaveIfGone(invoice, latestSeen);
+    else if (selectedId === invoice.id) reset(updated);
+    else if (!dirty && mode === 'new') reset(updated);
   }
 
   function downloadBackup() {
@@ -588,7 +602,8 @@ export function InvoiceGenerator() {
                   setNotice({ message: t('invalidEmail'), error: true });
                   return;
                 }
-                const updated = await commit((latest) => ({ ...latest, profile: { ...profile, name } }), t('profileSaved'));
+                const base = book.profile;
+                const updated = await commit((latest) => ({ ...latest, profile: mergeProfile(base, { ...profile, name }, latest.profile) }), t('profileSaved'));
                 if (updated) setProfile(updated.profile);
               }}>
                 <div className="field-grid">

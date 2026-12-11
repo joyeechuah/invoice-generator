@@ -287,6 +287,27 @@ function validateItems(items: InvoiceItem[]) {
   if (calculate(items).total > 99999999999) throw new InvoiceMessage('largeTotal');
 }
 
+/**
+ * Combine a profile edit with whatever another tab saved meanwhile.
+ * base: the profile this tab loaded; mine: this tab's form; latest: what storage holds now.
+ * Fields this tab did not change take the latest value. A field both tabs changed to
+ * different values stops the save, so neither change is silently lost.
+ */
+export function mergeProfile(base: CompanyProfile, mine: CompanyProfile, latest: CompanyProfile): CompanyProfile {
+  const merged = { ...latest };
+  for (const field of profileFields) {
+    if (mine[field] === base[field]) continue;
+    if (latest[field] !== base[field] && latest[field] !== mine[field]) throw new InvoiceMessage('profileConflict');
+    merged[field] = mine[field];
+  }
+  return merged;
+}
+
+/** Fail, rather than report success, when another tab has already removed the invoice. */
+export function requireInvoice(book: InvoiceBook, id: string) {
+  if (!book.invoices.some((invoice) => invoice.id === id)) throw new InvoiceMessage('missingInvoice');
+}
+
 export function saveInvoice(book: InvoiceBook, details: InvoiceDetails, rows: InvoiceItem[],
   editingId: string | undefined, id: string, timestamp: string, printLanguage?: PrintLanguage): InvoiceBook {
   const items = rows.filter((row) => !isBlank(row));
