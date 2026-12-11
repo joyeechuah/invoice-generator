@@ -129,5 +129,6 @@ export default {
   "backupDescription": "將所有發票及商家資料下載為 JSON 檔案。",
   "restoreTitle": "還原資料",
   "restoreDescription": "合併先前下載的備份檔案。",
-  "paperFrom": "商家"
+  "paperFrom": "商家",
+  "notSaved": "未儲存"
 } as const;

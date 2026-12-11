@@ -164,6 +164,7 @@ export function InvoiceGenerator() {
   }
 
   function goTo(next: View) {
+    composing.current = false; // The form may unmount before compositionend reaches it.
     setView(next);
     pendingFocus.current = views.find((entry) => entry.view === next)!.heading;
     window.scrollTo({ top: 0 });
@@ -289,6 +290,7 @@ export function InvoiceGenerator() {
 
   const total = calculate(items.filter((row) => !isBlank(row))).total;
   const docStatus = historical?.status ?? 'Draft';
+  const printable = mode !== 'view' || viewed;
   const words = book.profile.name.trim().split(/\s+/).filter(Boolean);
   const initials = (words.length > 1 ? words.slice(0, 2).map((word) => Array.from(word)[0]) : Array.from(words[0] ?? '').slice(0, 2)).join('').toUpperCase();
   const sectionTitle = (step: string, key: Message, id: string) => (
@@ -332,7 +334,7 @@ export function InvoiceGenerator() {
             <div className="doc-chip">
               <span className={'dot ' + docStatus.toLowerCase()} aria-hidden="true" />
               <strong>{(viewed?.invoiceData ?? details).invoiceNo || t('newInvoice')}</strong>
-              <span>{t(docStatus)}</span>
+              <span>{historical ? t(docStatus) : t('notSaved')}</span>
             </div>
             <div className="toolbar">
               {mode === 'view' ? viewed && <React.Fragment key="view-actions">
@@ -446,6 +448,12 @@ export function InvoiceGenerator() {
               {mode !== 'view' || viewed ? <InvoicePreview issuer={currentIssuer} details={viewed?.invoiceData ?? details} items={viewed?.items ?? items} record={viewed} language={viewed ? printLanguageFor(viewed) : printLanguage} /> : null}
             </section>
           </main>
+        )}
+
+        {view !== 'create' && printable && (
+          <div className="print-only" aria-hidden="true">
+            <InvoicePreview issuer={currentIssuer} details={viewed?.invoiceData ?? details} items={viewed?.items ?? items} record={viewed} language={viewed ? printLanguageFor(viewed) : printLanguage} />
+          </div>
         )}
 
         {view === 'history' && (

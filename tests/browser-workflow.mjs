@@ -122,6 +122,12 @@ try {
   assert.equal((await readLocal(desktop)).invoices[0].invoiceData.notes, 'Edited payment note.');
   assert.equal((await readLocal(desktop)).invoices[0].status, 'Paid');
   await archive(desktop, 1);
+  // Regression: printing from Invoice history must still print the open invoice, not a blank page.
+  await desktop.emulateMedia({ media: 'print' });
+  assert.equal(await desktop.locator('.invoice-paper').count(), 1);
+  assert.match(await desktop.locator('.invoice-paper').innerText(), /Edited payment note/);
+  await desktop.emulateMedia({ media: 'screen' });
+  assert.equal(await desktop.locator('.invoice-paper').isVisible(), false);
   await go(desktop, 'Create invoice');
 
   await desktop.evaluate(() => { window.print = () => { document.documentElement.dataset.printed = 'true'; }; });

@@ -129,5 +129,6 @@ export default {
   "backupDescription": "Download all invoices and your business profile as a JSON file.",
   "restoreTitle": "Restore your data",
   "restoreDescription": "Merge a backup file that you downloaded earlier.",
-  "paperFrom": "From"
+  "paperFrom": "From",
+  "notSaved": "Not saved"
 } as const;
