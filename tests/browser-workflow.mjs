@@ -208,6 +208,7 @@ try {
   await notice(concurrent, 'Invoice changes saved.');
   await desktop.locator('.profile-panel summary').click();
   await desktop.getByLabel('Phone').fill('03-2222 0000');
+  await desktop.getByLabel('Business name').fill('Updated Print Studio');
   await desktop.getByRole('button', { name: 'Save business profile' }).click();
   await notice(desktop, 'Business profile saved.');
   await desktop.getByRole('button', { name: 'Save changes' }).click();
@@ -218,6 +219,7 @@ try {
   await heading(desktop, 'INV-001');
   assert.match(await desktop.locator('.paper-total').innerText(), /5\.01/);
   assert.equal((await readLocal(desktop)).invoices[0].issuer.phone, '03-0000 0000');
+  assert.equal(await desktop.locator('.paper-signature-issuer').innerText(), 'Example Print Studio');
 
   const long = await screen(1024, 768);
   const longRecord = structuredClone(backup.book);
@@ -265,10 +267,10 @@ try {
   await traditional.getByLabel('單價 (RM)').fill('1234.50');
   await traditional.getByLabel('發票日期', { exact: true }).fill('2026-12-11');
 
-  for (const [printLanguage, title, notes] of [
-    ['en', 'Invoice', 'Notes'],
-    ['zh-Hant', '發票', '備註'],
-    ['bilingual', 'Invoice 發票', 'Notes 備註'],
+  for (const [printLanguage, title, notes, chop, signer] of [
+    ['en', 'Invoice', 'Notes', 'Chop & Sign', 'Authorised Signature'],
+    ['zh-Hant', '發票', '備註', '蓋章及簽名', '授權簽名'],
+    ['bilingual', 'Invoice 發票', 'Notes 備註', 'Chop & Sign 蓋章及簽名', 'Authorised Signature 授權簽名'],
   ]) {
     await traditional.getByLabel('發票日期', { exact: true }).fill('2026-12-11');
     await traditional.getByLabel('發票列印語言').selectOption(printLanguage);
@@ -277,6 +279,9 @@ try {
     const paper = traditional.locator('.invoice-paper');
     assert.equal(await paper.locator('.paper-title').innerText(), title);
     assert.equal(await paper.locator('.paper-notes h3').innerText(), notes);
+    assert.equal(await paper.locator('.paper-signature h3').innerText(), chop);
+    assert.equal(await paper.locator('.paper-signature p').last().innerText(), signer);
+    assert.equal(await paper.locator('.paper-signature-issuer').innerText(), '示範印務');
     assert.match(await paper.innerText(), /11\/12\/2026/);
     assert.match(await paper.innerText(), /RM 1,234\.50/);
     await traditional.pdf({ path: quality('localized-' + printLanguage + '.pdf'), preferCSSPageSize: true, printBackground: true });
@@ -314,16 +319,22 @@ try {
     assert.equal(record.items[0].description, '傳單印刷');
   }
 
+  await phone.getByRole('button', { name: '開啟發票 INV-003' }).click();
+  await phone.evaluate(() => { document.activeElement.blur(); window.scrollTo(0, 0); });
+  await phone.screenshot({ path: quality('localized-phone.png'), fullPage: true });
+
   const translatedLong = structuredClone(restored);
   translatedLong.invoices = [translatedLong.invoices[1]];
   const longInvoice = translatedLong.invoices[0];
   longInvoice.items = Array.from({ length: 45 }, (_, index) =>
     ({ item: '', quantity: '1', description: '傳單印刷 ' + (index + 1), unitPrice: '1.00' }));
-  longInvoice.grandTotal = 45;
+  longInvoice.items[0].quantity = '1000';
+  longInvoice.grandTotal = 1044;
   await traditional.evaluate(({ key, book }) => localStorage.setItem(key, JSON.stringify(book)), { key, book: translatedLong });
   await traditional.reload();
   await traditional.getByRole('button', { name: '開啟發票 INV-002' }).click();
   await heading(traditional, 'INV-002');
+  assert.equal(await traditional.locator('.paper-table tbody tr').first().locator('td').nth(1).innerText(), '1,000');
   const longPDF = await traditional.pdf({ path: quality('localized-long.pdf'), preferCSSPageSize: true, printBackground: true });
   assert.equal(longPDF.toString('latin1').match(/\/Type\s*\/Page\b/g)?.length, 2);
   console.log('PASS: localized interface, Chromium composition, independent print layouts, old English defaults and Chinese backup/restore.');

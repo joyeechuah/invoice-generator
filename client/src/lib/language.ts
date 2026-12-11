@@ -30,3 +30,12 @@ export class InvoiceMessage extends Error {
 const number = new Intl.NumberFormat('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 export const formatMoney = (amount: number) => 'RM ' + number.format(amount);
 export const formatPrintedDate = (isoDate: string) => isoDate.split('-').reverse().join('/');
+
+export function formatQuantity(value: string) {
+  const match = /^([0-9]+)(\.[0-9]*)?$/.exec(value);
+  if (!match) return value;
+  const [, whole, fraction = ''] = match;
+  const head = whole.length % 3 || 3;
+  const groups = whole.slice(head).match(/[0-9]{3}/g) ?? [];
+  return [whole.slice(0, head), ...groups].join(',') + fraction;
+}

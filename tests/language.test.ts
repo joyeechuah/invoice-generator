@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { dictionaries, languageKey, formatMoney, formatPrintedDate, printLanguageFor, translate } from '../client/src/lib/language.ts';
+import { dictionaries, languageKey, formatMoney, formatPrintedDate, formatQuantity, printLanguageFor, translate } from '../client/src/lib/language.ts';
 import { bookKey, emptyBook, makeBackup, mergeBooks, readBackup, readBook, saveInvoice } from '../client/src/lib/invoice-book.ts';
 
 test('English and Traditional Chinese have the same non-empty messages and interpolation variables', () => {
@@ -37,4 +37,11 @@ test('old invoices load and restore as English; all saved print options preserve
     assert.deepEqual(restored.invoices[0].invoiceData, details);
     assert.deepEqual(restored.invoices[0].items, items);
   }
+});
+
+test('printed quantity groups digits without changing legacy precision or text', () => {
+  assert.equal(formatQuantity('1000'), '1,000');
+  assert.equal(formatQuantity('1234.56789'), '1,234.56789');
+  assert.equal(formatQuantity('1e3'), '1e3');
+  assert.equal(formatQuantity('.5'), '.5');
 });

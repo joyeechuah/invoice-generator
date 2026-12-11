@@ -162,3 +162,31 @@ textarea { resize: vertical; }
 }
 .print-language { margin-top: 14px; }
 .print-language select { display: block; margin-top: 5px; }
+
+.paper-number { font-weight: 700; }
+.paper-signature {
+  margin-top: 18px;
+  width: min(70mm, 100%);
+  overflow-wrap: anywhere;
+  break-inside: avoid;
+}
+.paper-signature h3, .paper-signature p { font-size: .82rem; }
+.paper-signature-issuer { font-weight: 700; margin-top: 4px; }
+.paper-signature-space { height: 30mm; border-bottom: 1px solid currentColor; }
+.paper-print-reference { display: none; }
+
+@page {
+  @bottom-right {
+    font-family: "Segoe UI", "Microsoft JhengHei", "Noto Sans CJK TC", sans-serif;
+    font-size: 8pt;
+    color: #000;
+  }
+}
+
+@media print {
+  .paper-number { font-size: 12pt; }
+  .paper-signature { color: #000; }
+  .paper-signature-space { border-bottom: .5pt solid #000; }
+  .paper-signature .paper-print-reference,
+  .paper-table .paper-print-reference { display: revert; font-weight: 700; }
+}
