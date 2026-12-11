@@ -1,6 +1,6 @@
 import * as React from 'react';
 import {
-  blankItem, bookKey, calculate, detailProblems, emptyBook, isBlank, itemProblems, makeBackup, mergeBooks, nextNumber, readBackup, readBook,
+  blankItem, bookKey, calculate, detailProblems, emptyBook, isBlank, issuerFor, itemProblems, makeBackup, mergeBooks, nextNumber, readBackup, readBook,
   saveInvoice,
   type CompanyProfile, type DetailField, type InvoiceBook, type ItemField, type InvoiceDetails, type InvoiceItem, type SavedInvoice,
 } from '../lib/invoice-book';
@@ -114,7 +114,7 @@ export function InvoiceGenerator() {
   });
   const historical = book.invoices.find((invoice) => invoice.id === selectedId);
   const viewed = mode === 'view' ? historical : undefined;
-  const currentIssuer = (viewed ?? editBase)?.issuer ?? book.profile;
+  const currentIssuer = issuerFor(viewed ?? editBase, book.profile);
   const profileDirty = profileFields.some(({ field }) => profile[field] !== book.profile[field]);
   const visibleInvoices = [...book.invoices].reverse().filter(({ invoiceData }) =>
     (invoiceData.invoiceNo + ' ' + invoiceData.to).toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()));

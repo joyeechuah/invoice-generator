@@ -272,6 +272,8 @@ try {
   await legacy.getByRole('button', { name: 'Open INV-016' }).click();
   await heading(legacy, 'INV-016');
   assert.match(await legacy.locator('.paper-address').innerText(), /Historic printed address/);
+  // The old profile had no name, so the placeholder shows until one is saved in Settings.
+  assert.equal(await legacy.locator('.paper-heading h2').innerText(), 'Your business');
   assert.match(await legacy.locator('.paper-total').innerText(), /4\.00/);
   await go(legacy, 'Settings');
   const legacyBackup = legacy.waitForEvent('download');

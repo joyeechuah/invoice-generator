@@ -93,7 +93,6 @@ function parseBook(value: unknown): InvoiceBook {
 const originalInvoiceKey = 'sea-may-invoices';
 const legacyInvoiceKey = 'seamay_invoices';
 const legacyProfileKey = 'seamay_company_profile';
-const originalIssuerName = 'SEA MAY ENTERPRISE';
 
 export function historicalLineTotal(item: InvoiceItem, pricing?: SavedInvoice['legacyPricing']) {
   if (pricing === 'unclamped') return (Number(item.quantity) || 0) * (Number(item.unitPrice) || 0);
@@ -130,7 +129,8 @@ function readLegacyInvoices(serialized: string | null, numeric: boolean): unknow
     const phone = numeric ? details.companyPhone : details.phone;
     const email = numeric ? details.companyEmail : details.email;
     const issuer = embeddedIssuer ? {
-      name: originalIssuerName,
+      // These formats stored the issuer's address but not its name; issuerFor() supplies it when shown.
+      name: '',
       address: details.companyAddress,
       phone: phone === undefined ? '' : phone,
       email: email === undefined ? '' : email,
@@ -157,6 +157,13 @@ function readLegacyInvoices(serialized: string | null, numeric: boolean): unknow
     const status = row.status === undefined && (row.formData !== undefined || embeddedIssuer) ? paymentStatus : row.status;
     return { ...row, invoiceData, issuer, items, status, ...(oldPricing ? { legacyPricing: 'unclamped' } : {}) };
   });
+}
+
+/** The issuer to show and print: the invoice's own snapshot, with the current profile name if it saved none. */
+export function issuerFor(invoice: SavedInvoice | undefined, profile: CompanyProfile): CompanyProfile {
+  const saved = invoice?.issuer;
+  if (!saved) return profile;
+  return saved.name.trim() ? saved : { ...saved, name: profile.name };
 }
 
 export function readBook(storage: Pick<Storage, 'getItem'>): InvoiceBook {

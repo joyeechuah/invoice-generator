@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  calculate, detailProblems, emptyBook, historicalLineTotal, itemProblems, makeBackup, mergeBooks, nextNumber, readBackup, readBook, saveInvoice,
+  calculate, detailProblems, emptyBook, historicalLineTotal, issuerFor, itemProblems, makeBackup, mergeBooks, nextNumber, readBackup, readBook, saveInvoice,
   type InvoiceBook, type InvoiceDetails, type InvoiceItem,
 } from '../client/src/lib/invoice-book.ts';
 
@@ -169,6 +169,13 @@ test('reads the first numeric format alongside newer records and derives only it
   assert.equal(book.invoices[0].items[0].quantity, '1.5');
   assert.equal(book.invoices[0].items[0].item, '');
   assert.equal(book.invoices[0].issuer?.address, 'Original address');
+  // No business name is stored or hard-coded; the current profile name is used when it is shown.
+  assert.equal(book.invoices[0].issuer?.name, '');
+  const profile = { name: 'Sample Studio', address: 'Current address', phone: '07-000 0000', email: 'now@example.com' };
+  assert.deepEqual(issuerFor(book.invoices[0], profile), { name: 'Sample Studio', address: 'Original address', phone: '', email: '' });
+  assert.equal(issuerFor(undefined, profile), profile);
+  const named = { ...book.invoices[0], issuer: { ...book.invoices[0].issuer!, name: 'Earlier Name' } };
+  assert.equal(issuerFor(named, profile).name, 'Earlier Name');
   assert.equal(nextNumber(book), 'INV-018');
   assert.deepEqual(readBackup(makeBackup(book)), book);
 });
