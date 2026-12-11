@@ -8,7 +8,7 @@
     "start": "vite --host 127.0.0.1",
     "test": "tsx --test tests/*.test.ts",
     "typecheck": "tsc --project tsconfig.json --noEmit",
-    "lint": "oxlint -D correctness --deny-warnings client/src/components/InvoiceGenerator.tsx client/src/components/InvoicePreview.tsx client/src/lib tests vite.config.js",
+    "lint": "oxlint -D correctness --deny-warnings client/src/components/InvoiceGenerator.tsx client/src/components/InvoicePreview.tsx client/src/components/icons.tsx client/src/lib tests vite.config.js",
     "test:browser": "node tests/browser-workflow.mjs"
   },
   "dependencies": {

@@ -50,15 +50,17 @@ export function InvoicePreview({ issuer, details, items, record, language }: {
     <article className="invoice-paper" lang={docLanguage} aria-label={translate(docLanguage)('preview')}>
       {invoiceNumber && printsMarginBox && <style>{printPagination(invoiceNumber, language)}</style>}
       <div className="paper-heading">
-        <div><h2>{issuer.name || label('yourBusiness')}</h2>
-          <p>{issuer.address}</p>
-          {(issuer.phone || issuer.email) && <p>{[issuer.phone, issuer.email].filter(Boolean).join(' · ')}</p>}
-        </div>
+        <h2>{issuer.name || label('yourBusiness')}</h2>
         <div><strong className="paper-title">{label('paperInvoice')}</strong><p className='paper-number'>{invoiceNumber || '—'}</p></div>
       </div>
       <dl className="paper-address">
-        <div><dt>{label('billTo')}</dt><dd>{details.to || label('clientName')}</dd>{details.toAddress && <dd>{details.toAddress}</dd>}</div>
-        <div><dt>{label('date')}</dt><dd>{validDate(details.date) ? formatPrintedDate(details.date) : details.date || '—'}</dd></div>
+        <div><dt>{label('paperFrom')}</dt><dd className="paper-party">{issuer.name || label('yourBusiness')}</dd>
+          {issuer.address && <dd>{issuer.address}</dd>}
+          {issuer.phone && <dd>{issuer.phone}</dd>}
+          {issuer.email && <dd>{issuer.email}</dd>}
+        </div>
+        <div><dt>{label('billTo')}</dt><dd className="paper-party">{details.to || label('clientName')}</dd>{details.toAddress && <dd>{details.toAddress}</dd>}</div>
+        <div><dt>{label('date')}</dt><dd className="paper-party">{validDate(details.date) ? formatPrintedDate(details.date) : details.date || '—'}</dd></div>
       </dl>
       <table className="paper-table">
         <thead>{printReference && <tr className="paper-print-reference"><td colSpan={4}>{printReference}</td></tr>}<tr><th scope="col">{label('description')}</th><th scope="col">{label('paperQty')}</th><th scope="col">{label('paperPrice')}</th><th scope="col">{label('paperAmount')}</th></tr></thead>

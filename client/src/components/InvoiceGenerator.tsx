@@ -1,18 +1,25 @@
 import * as React from 'react';
 import {
-  blankItem, bookKey, emptyBook, makeBackup, mergeBooks, nextNumber, readBackup, readBook,
+  blankItem, bookKey, calculate, emptyBook, isBlank, makeBackup, mergeBooks, nextNumber, readBackup, readBook,
   saveInvoice,
   type CompanyProfile, type InvoiceBook, type InvoiceDetails, type InvoiceItem, type SavedInvoice,
 } from '../lib/invoice-book';
 import { InvoicePreview, displayDate, invoiceTotal } from './InvoicePreview';
+import { Icon } from './icons';
 
 import {
-  InvoiceMessage, languageKey, printLanguageFor, translate, type Language, type Message, type PrintLanguage,
+  InvoiceMessage, formatMoney, languageKey, printLanguageFor, translate, type Language, type Message, type PrintLanguage,
 } from '../lib/language';
 
 const services = ['nameCards', 'flyers', 'banners', 'stickers', 'booklets', 'photocopy', 'lamination', 'binding', 'design'] as const;
 const printOptions = { en: 'english', 'zh-Hant': 'traditional', bilingual: 'bilingual' } as const;
 type Mode = 'new' | 'view' | 'edit';
+type View = 'create' | 'history' | 'settings';
+const views: { view: View; label: Message; icon: 'file' | 'history' | 'settings'; heading: string }[] = [
+  { view: 'create', label: 'navCreate', icon: 'file', heading: 'editor-heading' },
+  { view: 'history', label: 'navHistory', icon: 'history', heading: 'history-heading' },
+  { view: 'settings', label: 'navSettings', icon: 'settings', heading: 'settings-heading' },
+];
 type Notice = { message: string; error?: boolean };
 
 function localDate() {
@@ -74,6 +81,13 @@ export function InvoiceGenerator() {
   const [search, setSearch] = React.useState('');
   const [importFile, setImportFile] = React.useState<{ book: InvoiceBook; name: string }>();
   const running = React.useRef(false);
+  const [view, setView] = React.useState<View>('create');
+  const pendingFocus = React.useRef<string | null>(null);
+  React.useEffect(() => {
+    if (!pendingFocus.current) return;
+    document.getElementById(pendingFocus.current)?.focus();
+    pendingFocus.current = null;
+  });
   const historical = book.invoices.find((invoice) => invoice.id === selectedId);
   const viewed = mode === 'view' ? historical : undefined;
   const currentIssuer = (viewed ?? editBase)?.issuer ?? book.profile;
@@ -144,7 +158,15 @@ export function InvoiceGenerator() {
   }
 
   function focusEditor() {
+    setView('create');
+    pendingFocus.current = 'editor-heading';
     document.getElementById('editor-heading')?.focus();
+  }
+
+  function goTo(next: View) {
+    setView(next);
+    pendingFocus.current = views.find((entry) => entry.view === next)!.heading;
+    window.scrollTo({ top: 0 });
   }
 
   function startNew() {
@@ -265,13 +287,28 @@ export function InvoiceGenerator() {
     }
   }
 
+  const total = calculate(items.filter((row) => !isBlank(row))).total;
+  const docStatus = historical?.status ?? 'Draft';
+  const words = book.profile.name.trim().split(/\s+/).filter(Boolean);
+  const initials = (words.length > 1 ? words.slice(0, 2).map((word) => Array.from(word)[0]) : Array.from(words[0] ?? '').slice(0, 2)).join('').toUpperCase();
+  const sectionTitle = (step: string, key: Message, id: string) => (
+    <h2 className="section-title" id={id}><span className="step" aria-hidden="true">{step}</span>{t(key)}</h2>
+  );
+
   return (
-    <div className="invoice-app">
-      <header className="app-header no-print">
-        <div className="shell header-inner">
-          <div className="wordmark"><span className="brand-icon" aria-hidden="true">≡</span> {t('app')}</div>
-          <nav aria-label={t('workspace')}><a href="#editor-heading">{t('editor')}</a><a href="#saved">{t('archive')}</a><a href="#backup">{t('backup')}</a></nav>
-          <label className="language-setting">{t('language')}
+    <div className="app-shell">
+      <header className="sidebar no-print">
+        <div className="brand"><span className="brand-mark" aria-hidden="true"><Icon name="file" /></span><span className="brand-name">{t('app')}</span></div>
+        <button type="button" className="button primary new-button" onClick={startNew} disabled={busy}><Icon name="plus" />{t('newInvoice')}</button>
+        <nav className="main-nav" aria-label={t('workspace')}>
+          {views.map(({ view: target, label, icon }) => (
+            <button key={target} type="button" className="nav-item" aria-current={view === target ? 'page' : undefined} onClick={() => goTo(target)}>
+              <Icon name={icon} />{t(label)}
+            </button>
+          ))}
+        </nav>
+        <div className="sidebar-footer">
+          <label className="language-setting"><span className="language-label">{t('language')}</span>
             <select value={language} disabled={busy} onChange={(event) => {
               const selected = event.target.value as Language;
               setLanguage(selected);
@@ -282,19 +319,171 @@ export function InvoiceGenerator() {
               <option value="zh-Hant" lang="zh-Hant">{t('traditional')}</option>
             </select>
           </label>
+          <div className="workspace-id">
+            <span className="avatar" aria-hidden="true">{initials || <Icon name="building" />}</span>
+            <div><strong>{book.profile.name || t('yourBusiness')}</strong><span>{t('localWorkspace')}</span></div>
+          </div>
         </div>
       </header>
-      <main className="shell workspace">
-        <div className="page-heading no-print">
-          <div><h1>{t('invoices')}</h1><p>{t('intro')}</p></div>
-          <button className="button primary" onClick={startNew} disabled={busy}>{t('addInvoice')}</button>
-        </div>
+
+      <div className="app-main">
+        {view === 'create' && (
+          <div className="topbar no-print">
+            <div className="doc-chip">
+              <span className={'dot ' + docStatus.toLowerCase()} aria-hidden="true" />
+              <strong>{(viewed?.invoiceData ?? details).invoiceNo || t('newInvoice')}</strong>
+              <span>{t(docStatus)}</span>
+            </div>
+            <div className="toolbar">
+              {mode === 'view' ? viewed && <React.Fragment key="view-actions">
+                <button type="button" className="button secondary" onClick={() => openInvoice(viewed, 'duplicate')} disabled={busy}><Icon name="copy" />{t('duplicate')}</button>
+                <button type="button" className="button secondary" onClick={() => openInvoice(viewed, 'edit')} disabled={busy}><Icon name="edit" />{t('edit')}</button>
+                <button type="button" className="button primary" onClick={() => window.print()}><Icon name="print" />{t('print')}</button>
+              </React.Fragment> : <React.Fragment key="edit-actions">
+                {historical && <button type="button" className="button secondary" onClick={() => openInvoice(historical, 'view')}>{t('cancel')}</button>}
+                <button type="submit" form="invoice-form" className="button primary" disabled={busy}><Icon name="save" />{t(mode === 'edit' ? 'saveChanges' : 'save')}</button>
+              </React.Fragment>}
+            </div>
+          </div>
+        )}
         <div className={'notice no-print' + (notice?.error ? ' error' : '')} role="status" aria-live="polite" hidden={!notice}>{notice?.message}</div>
-        <div className="workspace-grid">
-          <div className="editor-column no-print">
-            <details className="panel profile-panel" open={!book.profile.name || undefined}>
-              <summary>{t('profile')}{' '}<span>{book.profile.name || t('setup')}</span></summary>
-              <form {...compositionEvents} noValidate onSubmit={async (event) => {
+
+        {view === 'create' && (
+          <main className="workspace">
+            <section className="editor-panel no-print" aria-labelledby="editor-heading">
+              <div className="editor-head">
+                <p className="eyebrow">{t('invoiceBuilder')}</p>
+                <h1 id="editor-heading" tabIndex={-1}>{mode === 'new' ? t('createInvoice') : mode === 'edit' ? t('edit') : viewed?.invoiceData.invoiceNo ?? t('unavailable')}</h1>
+                <p>{t(mode === 'view' ? 'viewIntro' : 'createIntro')}</p>
+              </div>
+              {mode === 'view' ? viewed ? (
+                <div className="form-section read-only">
+                  <div><span>{t('client')}</span><strong>{viewed.invoiceData.to}</strong></div>
+                  <div><span>{t('issued')}</span><strong>{displayDate(viewed.invoiceData.date, language)}</strong></div>
+                  <div><span>{t('paperTotal')}</span><strong>{invoiceTotal(viewed)}</strong></div>
+                  <div><span>{t('statusLabel')}</span><span><span className={'status ' + viewed.status.toLowerCase()}>{t(viewed.status)}</span></span></div>
+                </div>
+              ) : <p className="empty">{t('removed')}</p> : (
+                <form id="invoice-form" {...compositionEvents} noValidate onSubmit={submitInvoice}>
+                  <section className="form-section">
+                    {sectionTitle('01', 'sectionBusiness', 'business-title')}
+                    {currentIssuer.name ? (
+                      <div className="business-summary">
+                        <strong>{currentIssuer.name}</strong>
+                        {currentIssuer.address && <p>{currentIssuer.address}</p>}
+                        {(currentIssuer.phone || currentIssuer.email) && <p>{[currentIssuer.phone, currentIssuer.email].filter(Boolean).join(' · ')}</p>}
+                        {mode === 'new' && <button type="button" className="button text" onClick={() => goTo('settings')}>{t('editProfile')}</button>}
+                      </div>
+                    ) : (
+                      <div className="callout">
+                        <p>{t('noProfileHint')}</p>
+                        <button type="button" className="button secondary" onClick={() => goTo('settings')}>{t('setup')}</button>
+                      </div>
+                    )}
+                  </section>
+
+                  <section className="form-section">
+                    {sectionTitle('02', 'sectionCustomer', 'customer-title')}
+                    <div className="field-grid">
+                      <label className="field-wide">{t('clientName')}<input required autoComplete="organization" value={details.to} onChange={(event) => updateDetails('to', event.target.value)} /></label>
+                      <label className="field-wide">{t('clientAddress')}<textarea rows={3} value={details.toAddress} onChange={(event) => updateDetails('toAddress', event.target.value)} /></label>
+                    </div>
+                  </section>
+
+                  <section className="form-section">
+                    {sectionTitle('03', 'sectionInvoice', 'details-title')}
+                    <div className="field-grid">
+                      <label>{t('number')}<input required value={details.invoiceNo} onChange={(event) => updateDetails('invoiceNo', event.target.value)} /></label>
+                      <label>{t('date')}<input required type="date" value={details.date} onChange={(event) => updateDetails('date', event.target.value)} /></label>
+                    </div>
+                    <label className="print-language">{t('printLanguage')}
+                      <select value={printLanguage} onChange={(event) => {
+                        setPrintLanguage(event.target.value as PrintLanguage);
+                        setDirty(true);
+                      }}>
+                        {Object.entries(printOptions).map(([value, label]) => <option key={value} value={value}>{t(label)}</option>)}
+                      </select>
+                    </label>
+                  </section>
+
+                  <section className="form-section">
+                    {sectionTitle('04', 'lines', 'items-title')}
+                    <datalist id="printing-services">{services.map((service) => <option key={service} value={t(service)} />)}</datalist>
+                    <div className="item-list">
+                      {items.map((row, index) => {
+                        function change(field: keyof InvoiceItem, value: string) {
+                          updateItems(items.map((entry, itemIndex) => itemIndex === index ? { ...entry, [field]: value } : entry));
+                        }
+                        const amount = isBlank(row) ? null : calculate([row]).lines[0];
+                        return (
+                          <fieldset key={index} className="item">
+                            <legend>{t('item', { n: index + 1 })}</legend>
+                            <div className="item-fields">
+                              <label className="item-description">{t('description')}<input list="printing-services" value={row.description} onChange={(event) => change('description', event.target.value)} /></label>
+                              <label>{t('quantity')}<input inputMode="decimal" value={row.quantity} onChange={(event) => change('quantity', event.target.value)} /></label>
+                              <label>{t('price')}<input inputMode="decimal" value={row.unitPrice} onChange={(event) => change('unitPrice', event.target.value)} /></label>
+                              <p className="item-amount">{t('paperAmount')}<strong>{amount === null ? '—' : formatMoney(amount / 100)}</strong></p>
+                              <label className="item-reference">{t('reference')}{' '}<span>{t('optional')}</span><input value={row.item} onChange={(event) => change('item', event.target.value)} /></label>
+                              <button type="button" className="button text remove" aria-label={t('removeItem', { n: index + 1 })} onClick={() => updateItems(items.filter((_, itemIndex) => itemIndex !== index))}><Icon name="trash" />{t('remove')}</button>
+                            </div>
+                          </fieldset>
+                        );
+                      })}
+                    </div>
+                    <button type="button" className="button text add-item" onClick={() => updateItems([...items, blankItem()])}><Icon name="plus" />{t('addItem')}</button>
+                    <div className="editor-total"><span>{t('paperTotal')}</span><strong>{formatMoney(total / 100)}</strong></div>
+                  </section>
+
+                  <section className="form-section">
+                    {sectionTitle('05', 'notes', 'notes-title')}
+                    <label>{t('notesField')}{' '}<span>{t('optional')}</span><textarea rows={3} value={details.notes} onChange={(event) => updateDetails('notes', event.target.value)} /></label>
+                  </section>
+                </form>
+              )}
+            </section>
+            <section className="preview-panel" aria-labelledby="preview-heading">
+              <div className="preview-heading no-print"><h2 id="preview-heading">{t('preview')}</h2><span>A4</span></div>
+              {mode !== 'view' || viewed ? <InvoicePreview issuer={currentIssuer} details={viewed?.invoiceData ?? details} items={viewed?.items ?? items} record={viewed} language={viewed ? printLanguageFor(viewed) : printLanguage} /> : null}
+            </section>
+          </main>
+        )}
+
+        {view === 'history' && (
+          <main className="page no-print" aria-labelledby="history-heading">
+            <div className="page-heading">
+              <div><p className="eyebrow">{t('workspace')}</p><h1 id="history-heading" tabIndex={-1}>{t('navHistory')}</h1><p>{t('historyIntro')}</p></div>
+              <button type="button" className="button primary page-action" onClick={startNew} disabled={busy}><Icon name="plus" />{t('newInvoice')}</button>
+            </div>
+            <section id="saved" className="card archive" aria-label={t('archive')}>
+              <div className="archive-toolbar">
+                {book.invoices.length > 0 && <label className="search"><span className="visually-hidden">{t('search')}</span><input type="search" placeholder={t('searchHint')} value={search} onChange={(event) => setSearch(event.target.value)} /></label>}
+                <p>{t(book.invoices.length === 1 ? 'countOne' : 'countMany', { n: book.invoices.length })}</p>
+              </div>
+              {visibleInvoices.length ? <ul className="archive-list">
+                {visibleInvoices.map((invoice) => <li key={invoice.id}>
+                  <div className="archive-name"><strong>{invoice.invoiceData.invoiceNo}</strong><span>{invoice.invoiceData.to}</span></div>
+                  <span className="archive-date">{displayDate(invoice.invoiceData.date, language)}</span>
+                  <strong className="archive-total">{invoiceTotal(invoice)}</strong>
+                  <span className={'status ' + invoice.status.toLowerCase()}>{t(invoice.status)}</span>
+                  <div className="record-actions">
+                    <button type="button" className="button secondary" aria-label={t('openInvoice', { number: invoice.invoiceData.invoiceNo })} onClick={() => openInvoice(invoice, 'view')}>{t('open')}</button>
+                    {invoice.status !== 'Paid' && <button type="button" className="button text" onClick={() => setPaid(invoice)} disabled={busy}>{t('markPaid')}</button>}
+                    <button type="button" className="button text remove" onClick={() => removeInvoice(invoice)} disabled={busy}>{t('delete')}</button>
+                  </div>
+                </li>)}
+              </ul> : <p className="empty">{t(book.invoices.length ? 'noMatch' : 'archiveEmpty')}</p>}
+            </section>
+          </main>
+        )}
+
+        {view === 'settings' && (
+          <main className="page narrow no-print" aria-labelledby="settings-heading">
+            <div className="page-heading">
+              <div><p className="eyebrow">{t('workspace')}</p><h1 id="settings-heading" tabIndex={-1}>{t('navSettings')}</h1><p>{t('settingsIntro')}</p></div>
+            </div>
+            <section className="card settings-card profile-panel" aria-labelledby="profile-heading">
+              <div className="card-head"><span className="card-icon" aria-hidden="true"><Icon name="building" /></span><div><h2 id="profile-heading">{t('profile')}</h2><p>{t('profileHint')}</p></div></div>
+              <form className="card-body" {...compositionEvents} noValidate onSubmit={async (event) => {
                 event.preventDefault();
                 if (!finishComposition()) return;
                 const name = profile.name.trim();
@@ -311,118 +500,38 @@ export function InvoiceGenerator() {
                 if (updated) setProfile(updated.profile);
               }}>
                 <div className="field-grid">
-                  {profileFields.map(({ field, label, type }) => <label key={field}>{t(label)}
+                  {profileFields.map(({ field, label, type }) => <label key={field} className={field === 'name' || field === 'address' ? 'field-wide' : undefined}>{t(label)}
                     {field === 'address'
-                      ? <textarea rows={2} value={profile[field]} onChange={(event) => setProfile({ ...profile, [field]: event.target.value })} />
-                      : <input name={field === 'email' ? 'business-email' : undefined} type={type ?? 'text'} required={field === 'name'} value={profile[field]} onChange={(event) => setProfile({ ...profile, [field]: event.target.value })} />}
+                      ? <textarea rows={3} value={profile[field]} onChange={(event) => setProfile({ ...profile, [field]: event.target.value })} />
+                      : <input name={field === 'email' ? 'business-email' : undefined} type={type ?? 'text'} required={field === 'name'} autoComplete={field === 'name' ? 'organization' : field === 'phone' ? 'tel' : field === 'email' ? 'email' : undefined} value={profile[field]} onChange={(event) => setProfile({ ...profile, [field]: event.target.value })} />}
                   </label>)}
                 </div>
-                <button className="button secondary" disabled={busy}>{t('saveProfile')}</button>
+                <div className="card-actions"><button className="button primary" disabled={busy}><Icon name="save" />{t('saveProfile')}</button></div>
               </form>
-            </details>
-
-            <section className="panel editor" aria-labelledby="editor-heading">
-              <div className="section-heading">
-                <h2 id="editor-heading" tabIndex={-1}>{mode === 'new' ? t('newInvoice') : mode === 'edit' ? t('edit') : viewed?.invoiceData.invoiceNo ?? t('unavailable')}</h2>
-                {historical && <span className={'status ' + historical.status.toLowerCase()}>{t(historical.status)}</span>}
-              </div>
-              {mode === 'view' ? viewed ? (
-                <div className="read-only">
-                  <div><span>{t('client')}</span><strong>{viewed.invoiceData.to}</strong></div>
-                  <div><span>{t('issued')}</span><strong>{displayDate(viewed.invoiceData.date, language)}</strong></div>
-                  <div className="editor-actions">
-                    <button className="button primary" onClick={() => window.print()}>{t('print')}</button>
-                    <button className="button secondary" onClick={() => openInvoice(viewed, 'edit')} disabled={busy}>{t('edit')}</button>
-                    <button className="button text" onClick={() => openInvoice(viewed, 'duplicate')} disabled={busy}>{t('duplicate')}</button>
-                  </div>
-                </div>
-              ) : <p className='empty'>{t('removed')}</p> : (
-                <form {...compositionEvents} noValidate onSubmit={submitInvoice}>
-                  <div className="field-grid">
-                    <label>{t('clientName')}<input required value={details.to} onChange={(event) => updateDetails('to', event.target.value)} /></label>
-                    <label>{t('clientAddress')}<textarea rows={2} value={details.toAddress} onChange={(event) => updateDetails('toAddress', event.target.value)} /></label>
-                    <label>{t('number')}<input required value={details.invoiceNo} onChange={(event) => updateDetails('invoiceNo', event.target.value)} /></label>
-                    <label>{t('date')}<input required type="date" value={details.date} onChange={(event) => updateDetails('date', event.target.value)} /></label>
-                  </div>
-
-
-                  <label className="print-language">{t('printLanguage')}
-                    <select value={printLanguage} onChange={(event) => {
-                      setPrintLanguage(event.target.value as PrintLanguage);
-                      setDirty(true);
-                    }}>
-                      {Object.entries(printOptions).map(([value, label]) => <option key={value} value={value}>{t(label)}</option>)}
-                    </select>
-                  </label>
-                  <h3>{t('lines')}</h3>
-                  <datalist id="printing-services">{services.map((service) => <option key={service} value={t(service)} />)}</datalist>
-                  <div className="item-list">
-                    {items.map((row, index) => {
-                      function change(field: keyof InvoiceItem, value: string) {
-                        updateItems(items.map((entry, itemIndex) => itemIndex === index ? { ...entry, [field]: value } : entry));
-                      }
-                      return (
-                        <fieldset key={index} className="item">
-                          <legend>{t('item', { n: index + 1 })}</legend>
-                          <div className="item-fields">
-                            <label className="item-description">{t('description')}<input list="printing-services" value={row.description} onChange={(event) => change('description', event.target.value)} /></label>
-                            <label>{t('quantity')}<input inputMode="decimal" value={row.quantity} onChange={(event) => change('quantity', event.target.value)} /></label>
-                            <label>{t('price')}<input inputMode="decimal" value={row.unitPrice} onChange={(event) => change('unitPrice', event.target.value)} /></label>
-                            <label className="item-reference">{t('reference')}{' '}<span>{t('optional')}</span><input value={row.item} onChange={(event) => change('item', event.target.value)} /></label>
-                            <button type="button" className="button text remove" aria-label={t('removeItem', { n: index + 1 })} onClick={() => updateItems(items.filter((_, itemIndex) => itemIndex !== index))}>{t('remove')}</button>
-                          </div>
-                        </fieldset>
-                      );
-                    })}
-                  </div>
-                  <button type="button" className="button text add-item" onClick={() => updateItems([...items, blankItem()])}>{t('addItem')}</button>
-                  <label className="notes">{t('notes')}{' '}<span>{t('optional')}</span><textarea rows={2} value={details.notes} onChange={(event) => updateDetails('notes', event.target.value)} /></label>
-                  <div className="editor-actions">
-                    <button className="button primary" disabled={busy}>{t(mode === 'edit' ? 'saveChanges' : 'save')}</button>
-                    {historical && <button type="button" className="button text" onClick={() => openInvoice(historical, 'view')}>{t('cancel')}</button>}
-                  </div>
-                </form>
-              )}
             </section>
-          </div>
-          <section className="preview-column" aria-labelledby="preview-heading">
-            <div className="preview-heading no-print"><h2 id="preview-heading">{t('preview')}</h2><span>A4</span></div>
-            {mode !== 'view' || viewed ? <InvoicePreview issuer={currentIssuer} details={viewed?.invoiceData ?? details} items={viewed?.items ?? items} record={viewed} language={viewed ? printLanguageFor(viewed) : printLanguage} /> : null}
-          </section>
-        </div>
 
-        <section id="saved" className="panel archive no-print" aria-labelledby="saved-heading">
-          <div className="section-heading"><div><h2 id="saved-heading">{t('archive')}</h2><p>{t(book.invoices.length === 1 ? 'countOne' : 'countMany', { n: book.invoices.length })}</p></div>
-            {book.invoices.length > 0 && <label className="search">{t('search')}<input type="search" placeholder={t('searchHint')} value={search} onChange={(event) => setSearch(event.target.value)} /></label>}
-          </div>
-          {visibleInvoices.length ? <ul className="archive-list">
-            {visibleInvoices.map((invoice) => <li key={invoice.id}>
-              <div className="archive-name"><strong>{invoice.invoiceData.invoiceNo}</strong><span>{invoice.invoiceData.to}</span></div>
-              <span className="archive-date">{displayDate(invoice.invoiceData.date, language)}</span>
-              <div className="archive-total"><strong>{invoiceTotal(invoice)}</strong><span className={'status ' + invoice.status.toLowerCase()}>{t(invoice.status)}</span></div>
-              <div className="record-actions">
-                <button className="button secondary" aria-label={t('openInvoice', { number: invoice.invoiceData.invoiceNo })} onClick={() => openInvoice(invoice, 'view')}>{t('open')}</button>
-                {invoice.status !== 'Paid' && <button className="button text" onClick={() => setPaid(invoice)} disabled={busy}>{t('markPaid')}</button>}
-                <button className="button text remove" onClick={() => removeInvoice(invoice)} disabled={busy}>{t('delete')}</button>
+            <section id="backup" className="card settings-card" aria-labelledby="backup-heading">
+              <div className="card-head"><span className="card-icon" aria-hidden="true"><Icon name="download" /></span><div><h2 id="backup-heading">{t('backupRestore')}</h2><p>{t('backupHint')}</p></div></div>
+              <div className="backup-row">
+                <div><h3>{t('backupTitle')}</h3><p>{t('backupDescription')}</p></div>
+                <button type="button" className="button secondary" onClick={downloadBackup} disabled={busy}><Icon name="download" />{t('downloadBackup')}</button>
               </div>
-            </li>)}
-          </ul> : <p className="empty">{t(book.invoices.length ? 'noMatch' : 'archiveEmpty')}</p>}
-        </section>
-
-        <section id="backup" className="panel backup no-print" aria-labelledby="backup-heading">
-          <div><h2 id="backup-heading">{t('backupRestore')}</h2><p>{t('backupHint')}</p></div>
-          <div className="editor-actions">
-            <button className="button secondary" onClick={downloadBackup} disabled={busy}>{t('downloadBackup')}</button>
-            <label className="button secondary file-button">{t('chooseBackup')}<input type="file" accept=".json,application/json" onChange={selectBackup} disabled={busy} /></label>
-          </div>
-          {importFile && <div className="restore-panel">
-            <strong>{importFile.name}</strong>
-            <p>{t('mergeHint', { n: importFile.book.invoices.length })}</p>
-            <button className="button primary" onClick={applyBackup} disabled={busy}>{t('restore')}</button>
-            <button className="button text" onClick={() => setImportFile(undefined)}>{t('cancelRestore')}</button>
-          </div>}
-        </section>
-      </main>
+              <div className="backup-row">
+                <div><h3>{t('restoreTitle')}</h3><p>{t('restoreDescription')}</p></div>
+                <label className="button secondary file-button"><Icon name="upload" />{t('chooseBackup')}<input type="file" accept=".json,application/json" onChange={selectBackup} disabled={busy} /></label>
+              </div>
+              {importFile && <div className="restore-panel">
+                <strong>{importFile.name}</strong>
+                <p>{t('mergeHint', { n: importFile.book.invoices.length })}</p>
+                <div className="editor-actions">
+                  <button type="button" className="button primary" onClick={applyBackup} disabled={busy}>{t('restore')}</button>
+                  <button type="button" className="button text" onClick={() => setImportFile(undefined)}>{t('cancelRestore')}</button>
+                </div>
+              </div>}
+            </section>
+          </main>
+        )}
+      </div>
     </div>
   );
 }
