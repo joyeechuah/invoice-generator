@@ -6,9 +6,9 @@
   "scripts": {
     "build": "vite build && tsc --project tsconfig.server.json",
     "start": "vite --host 127.0.0.1",
-    "test": "tsx --test tests/invoice-book.test.ts",
+    "test": "tsx --test tests/*.test.ts",
     "typecheck": "tsc --project tsconfig.json --noEmit",
-    "lint": "oxlint -D correctness --deny-warnings client/src/components/InvoiceGenerator.tsx client/src/components/InvoicePreview.tsx client/src/lib/invoice-book.ts tests vite.config.js",
+    "lint": "oxlint -D correctness --deny-warnings client/src/components/InvoiceGenerator.tsx client/src/components/InvoicePreview.tsx client/src/lib tests vite.config.js",
     "test:browser": "node tests/browser-workflow.mjs"
   },
   "dependencies": {

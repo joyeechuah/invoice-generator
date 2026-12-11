@@ -144,3 +144,21 @@ textarea { resize: vertical; }
   .paper-notes p { orphans: 2; widows: 2; }
   .paper-table tr, .paper-total, .paper-heading, .paper-address { break-inside: avoid; }
 }
+
+:lang(zh-Hant), .invoice-paper {
+  font-family: "Segoe UI", "Microsoft JhengHei", "Noto Sans CJK TC", "PingFang TC", system-ui, sans-serif;
+}
+.paper-title { font-family: Georgia, "Microsoft JhengHei", "Noto Sans CJK TC", "PingFang TC", serif; }
+.header-inner { flex-wrap: wrap; }
+.language-setting { display: flex; align-items: center; gap: 8px; }
+.language-setting select, .print-language select {
+  color: #18261f;
+  background: white;
+  border: 1px solid #aebeb3;
+  border-radius: 7px;
+  font: inherit;
+  min-height: 38px;
+  padding: 5px 8px;
+}
+.print-language { margin-top: 14px; }
+.print-language select { display: block; margin-top: 5px; }

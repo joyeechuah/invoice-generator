@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
-const artifacts = join(root, 'test-results');
+const artifacts = join(root, 'test-results', process.env.INVOICE_TEST_BROWSER ?? 'chromium');
 await mkdir(artifacts, { recursive: true });
 const quality = (name) => join(artifacts, name);
 const prefix = '/invoice-generator/';
@@ -230,6 +230,103 @@ try {
   await long.getByRole('button', { name: 'Open INV-001' }).click();
   await heading(long, 'INV-001');
   await long.pdf({ path: quality('invoice-qa-long.pdf'), preferCSSPageSize: true, printBackground: true });
+
+
+  const traditional = await screen(1440, 1000);
+  await traditional.goto(url);
+  await traditional.getByLabel('App language').selectOption('zh-Hant');
+  await heading(traditional, '發票');
+  assert.equal(await traditional.title(), '發票產生器');
+  assert.equal(await traditional.locator('html').getAttribute('lang'), 'zh-Hant');
+  assert.equal(await traditional.getByLabel('發票列印語言').inputValue(), 'en');
+
+  const cdp = await traditional.context().newCDPSession(traditional);
+  async function compose(locator, partial, final, attemptSubmit = false) {
+    await locator.focus();
+    await cdp.send('Input.imeSetComposition', { text: partial, selectionStart: partial.length, selectionEnd: partial.length });
+    if (attemptSubmit) {
+      await locator.evaluate((element) => element.form.requestSubmit());
+      await notice(traditional, '請先完成選字，再儲存。');
+    }
+    await cdp.send('Input.insertText', { text: final });
+    assert.equal(await locator.inputValue(), final);
+  }
+
+  await compose(traditional.getByLabel('商家名稱'), '印', '示範印務', true);
+  assert.equal(await readLocal(traditional), null);
+  await compose(traditional.getByLabel('商家地址'), '吉', '吉隆坡');
+  await traditional.getByRole('button', { name: '儲存商家資料' }).click();
+  await notice(traditional, '商家資料已儲存。');
+  await compose(traditional.getByLabel('客戶名稱'), '客', '測試客戶');
+  await compose(traditional.getByLabel('客戶地址'), '雪', '雪蘭莪州');
+  await compose(traditional.getByLabel('項目說明'), '傳', '傳單印刷');
+  await compose(traditional.getByLabel('備註'), '謝', '謝謝惠顧');
+  await traditional.getByLabel('數量').fill('1');
+  await traditional.getByLabel('單價 (RM)').fill('1234.50');
+  await traditional.getByLabel('發票日期', { exact: true }).fill('2026-12-11');
+
+  for (const [printLanguage, title, notes] of [
+    ['en', 'Invoice', 'Notes'],
+    ['zh-Hant', '發票', '備註'],
+    ['bilingual', 'Invoice 發票', 'Notes 備註'],
+  ]) {
+    await traditional.getByLabel('發票日期', { exact: true }).fill('2026-12-11');
+    await traditional.getByLabel('發票列印語言').selectOption(printLanguage);
+    await traditional.getByRole('button', { name: '儲存發票', exact: true }).click();
+    await notice(traditional, '發票已儲存。');
+    const paper = traditional.locator('.invoice-paper');
+    assert.equal(await paper.locator('.paper-title').innerText(), title);
+    assert.equal(await paper.locator('.paper-notes h3').innerText(), notes);
+    assert.match(await paper.innerText(), /11\/12\/2026/);
+    assert.match(await paper.innerText(), /RM 1,234\.50/);
+    await traditional.pdf({ path: quality('localized-' + printLanguage + '.pdf'), preferCSSPageSize: true, printBackground: true });
+    const saved = (await readLocal(traditional)).invoices.at(-1);
+    assert.equal(saved.printLanguage, printLanguage);
+    const invoiceText = await paper.innerText();
+    await traditional.getByLabel('介面語言').selectOption('en');
+    assert.equal(await paper.innerText(), invoiceText);
+    await traditional.getByLabel('App language').selectOption('zh-Hant');
+    if (printLanguage !== 'bilingual') await traditional.getByRole('button', { name: '複製發票' }).click();
+  }
+  await traditional.evaluate(() => { document.activeElement.blur(); window.scrollTo(0, 0); });
+  await traditional.screenshot({ path: quality('localized-main.png'), fullPage: true });
+  await traditional.reload();
+  await heading(traditional, '發票');
+  const exportEvent = traditional.waitForEvent('download');
+  await traditional.getByRole('button', { name: '下載備份' }).click();
+  const exportFile = await exportEvent;
+  await exportFile.saveAs(quality('localized-backup.json'));
+  const phone = await screen(375, 820);
+  await phone.goto(url);
+  await phone.getByLabel('App language').selectOption('zh-Hant');
+  await phone.getByLabel('選擇備份檔案').setInputFiles(quality('localized-backup.json'));
+  await phone.getByRole('button', { name: '還原備份', exact: true }).click();
+  await notice(phone, '備份已還原。');
+  await fits(phone);
+  const restored = await readLocal(phone);
+  assert.equal(restored.profile.name, '示範印務');
+  assert.equal(restored.profile.address, '吉隆坡');
+  assert.deepEqual(restored.invoices.map((record) => record.printLanguage), ['en', 'zh-Hant', 'bilingual']);
+  for (const record of restored.invoices) {
+    assert.equal(record.invoiceData.to, '測試客戶');
+    assert.equal(record.invoiceData.toAddress, '雪蘭莪州');
+    assert.equal(record.invoiceData.notes, '謝謝惠顧');
+    assert.equal(record.items[0].description, '傳單印刷');
+  }
+
+  const translatedLong = structuredClone(restored);
+  translatedLong.invoices = [translatedLong.invoices[1]];
+  const longInvoice = translatedLong.invoices[0];
+  longInvoice.items = Array.from({ length: 45 }, (_, index) =>
+    ({ item: '', quantity: '1', description: '傳單印刷 ' + (index + 1), unitPrice: '1.00' }));
+  longInvoice.grandTotal = 45;
+  await traditional.evaluate(({ key, book }) => localStorage.setItem(key, JSON.stringify(book)), { key, book: translatedLong });
+  await traditional.reload();
+  await traditional.getByRole('button', { name: '開啟發票 INV-002' }).click();
+  await heading(traditional, 'INV-002');
+  const longPDF = await traditional.pdf({ path: quality('localized-long.pdf'), preferCSSPageSize: true, printBackground: true });
+  assert.equal(longPDF.toString('latin1').match(/\/Type\s*\/Page\b/g)?.length, 2);
+  console.log('PASS: localized interface, Chromium composition, independent print layouts, old English defaults and Chinese backup/restore.');
 
   assert.deepEqual(failures, []);
   console.log('PASS: built site at a project subpath; desktop and 390px/320px mobile; create, validate, round, mark paid, edit, print, duplicate, delete, reload, search, backup, restore, conflict prevention and legacy migration.');
