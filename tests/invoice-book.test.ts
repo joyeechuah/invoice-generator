@@ -249,3 +249,22 @@ test('restores genuine historical totals but rejects backup records whose total 
   const local = readBook(stored({ seamay_invoices: [{ ...oldRecord, invoiceData: { ...oldDetails, toAddress: '' }, status: 'Unpaid', grandTotal: 99 }] }));
   assert.equal(local.invoices[0].grandTotal, 99);
 });
+
+test('keeps an unchanged historical invoice number verbatim when saving other fields', () => {
+  const originalNumber = '  inv-017  ';
+  const book = readBook(stored({ seamay_invoices: [{
+    ...oldRecord,
+    formData: { ...oldDetails, invoiceNo: originalNumber, companyAddress: 'Original issuer address', paymentStatus: 'Paid' },
+  }] }));
+  const original = book.invoices[0];
+  const details = { ...original.invoiceData, notes: '已確認' };
+  const edited = saveInvoice(book, details, original.items, original.id, 'unused', legacyDate);
+  const reloaded = readBook(stored({ seamay_invoice_book_v1: edited }));
+  assert.deepEqual(reloaded.invoices[0], { ...original, invoiceData: details });
+  assert.deepEqual(readBackup(makeBackup(reloaded)), reloaded);
+  assert.equal(nextNumber(reloaded), 'INV-018');
+
+  const renumbered = saveInvoice(edited, { ...details, invoiceNo: '  INV-021  ' }, original.items, original.id, 'unused', legacyDate);
+  assert.equal(renumbered.invoices[0].invoiceData.invoiceNo, 'INV-021');
+  assert.equal(nextNumber(renumbered), 'INV-022');
+});
