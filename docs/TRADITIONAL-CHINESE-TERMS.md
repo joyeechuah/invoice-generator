@@ -115,3 +115,4 @@
 | paperChop | Chop & Sign | 蓋章及簽名 |
 | paperSignature | Authorised Signature | 授權簽名 |
 | paperPage | Page {page} of {pages} | 第 {page} 頁，共 {pages} 頁 |
+| Partial | Partially paid | 部分付款 |

@@ -1,4 +1,4 @@
-import { calculate, isBlank, validDate, type CompanyProfile, type InvoiceDetails, type InvoiceItem, type SavedInvoice } from '../lib/invoice-book';
+import { calculate, historicalLineTotal, isBlank, validDate, type CompanyProfile, type InvoiceDetails, type InvoiceItem, type SavedInvoice } from '../lib/invoice-book';
 import { formatMoney as money, formatPrintedDate, formatQuantity, translate, type Language, type Message, type PrintLanguage } from '../lib/language';
 
 import { printPagination, printsMarginBox } from '../lib/print-pagination';
@@ -67,12 +67,12 @@ export function InvoicePreview({ issuer, details, items, record, language }: {
         <tbody>
           {rows.map((row, index) => {
             const line = totals.lines[index];
-            const legacyAmount = Math.max(0, parseFloat(row.quantity) || 0) * Math.max(0, parseFloat(row.unitPrice) || 0);
+            const legacyAmount = historicalLineTotal(row, record?.legacyPricing);
             return (
               <tr key={index}>
                 <td>{row.item && <span className="paper-reference">{row.item} · </span>}{row.description || '—'}</td>
                 <td>{formatQuantity(row.quantity) || '—'}</td>
-                <td>{row.unitPrice && Number.isFinite(Number(row.unitPrice)) && Number(row.unitPrice) >= 0 ? money(Number(row.unitPrice)) : '—'}</td>
+                <td>{row.unitPrice && Number.isFinite(Number(row.unitPrice)) && (record?.legacyPricing === 'unclamped' || Number(row.unitPrice) >= 0) ? money(Number(row.unitPrice)) : '—'}</td>
                 <td>{isLegacy ? legacyAmountText(legacyAmount) : line === null ? '—' : money(line / 100)}</td>
               </tr>
             );

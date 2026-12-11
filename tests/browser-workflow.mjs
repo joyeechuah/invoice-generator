@@ -241,20 +241,68 @@ try {
   const legacy = await screen(320, 760);
   await legacy.addInitScript(() => {
     const invoice = {
-      id: 'legacy', invoiceData: { to:'Legacy Client', toAddress:'', date:'2026-06-01', invoiceNo:'INV-018', notes:'' },
-      items: [{ item:'', description:'Printing', quantity:'1', unitPrice:'4.50' }],
+      id: 'legacy', invoiceData: { to:'Legacy Client', date:'2026-06-01', invoiceNo:'INV-018', notes:'' },
+      items: [{ description:'Printing', quantity:'1', unitPrice:'4.50' }],
       grandTotal: 4.50, status:'Unpaid', savedAt:'2026-06-01T00:00:00.000Z',
     };
-    localStorage.setItem('seamay_invoices', JSON.stringify([invoice]));
-    localStorage.setItem('seamay_company_profile', JSON.stringify({ name:'Legacy Studio', address:'', phone:'', email:'' }));
+    localStorage.setItem('seamay_invoices', JSON.stringify([invoice, {
+      ...invoice, id: 'old-form', status: undefined,
+      invoiceData: undefined,
+      formData: {
+        ...invoice.invoiceData, invoiceNo: 'INV-015', companyAddress: 'Original form address', paymentStatus: 'Partial',
+      },
+    }]));
+    localStorage.setItem('seamay_company_profile', JSON.stringify({ address:'Old studio address', phone:'', email:'' }));
+    localStorage.setItem('sea-may-invoices', JSON.stringify([{
+      id: '1720000000000', invoiceNo: 'INV-016', to: 'Oldest Client', date: '2026-05-01', notes: '',
+      items: [{ id: 'original-row', description: 'Printing', quantity: 2, unitPrice: 2 }],
+      companyAddress: 'Historic printed address', companyPhone: '', companyEmail: '', paymentStatus: 'Unpaid',
+    }]));
   });
   await legacy.goto(url);
   assert.equal(await legacy.getByLabel('Invoice number').inputValue(), 'INV-019');
-  await archive(legacy, 1);
+  await archive(legacy, 3);
+  assert.ok(await legacy.locator('.archive-list li').filter({ hasText: 'INV-015' }).getByText('Partially paid').isVisible());
   await fits(legacy);
   await legacy.getByRole('button', { name: 'Open INV-018' }).click();
   await heading(legacy, 'INV-018');
   assert.match(await legacy.locator('.paper-total').innerText(), /4\.50/);
+  assert.equal(await readLocal(legacy), null);
+  await go(legacy, 'Invoice history');
+  await legacy.getByRole('button', { name: 'Open INV-016' }).click();
+  await heading(legacy, 'INV-016');
+  assert.match(await legacy.locator('.paper-address').innerText(), /Historic printed address/);
+  assert.match(await legacy.locator('.paper-total').innerText(), /4\.00/);
+  await go(legacy, 'Settings');
+  const legacyBackup = legacy.waitForEvent('download');
+  await legacy.getByRole('button', { name: 'Download backup' }).click();
+  const legacyFile = await legacyBackup;
+  await legacyFile.saveAs(quality('historic-fixture.json'));
+
+  const clean = await screen(390, 780);
+  await clean.goto(url);
+  await go(clean, 'Settings');
+  await clean.getByLabel('Choose backup file').setInputFiles(quality('historic-fixture.json'));
+  await clean.getByRole('button', { name: 'Restore backup', exact: true }).click();
+  await notice(clean, 'Backup restored.');
+  await archive(clean, 3);
+  await go(clean, 'Create invoice');
+  assert.equal(await clean.getByLabel('Invoice number').inputValue(), 'INV-019');
+
+  const damaged = await screen(390, 780);
+  await damaged.addInitScript(() => {
+    localStorage.setItem('seamay_invoice_book_v1', '{damaged');
+    localStorage.setItem('seamay_invoices', '[]');
+  });
+  await damaged.goto(url);
+  await notice(damaged, 'Saved records could not be read.');
+  await damaged.getByRole('button', { name: 'New invoice', exact: true }).click();
+  await damaged.getByRole('status').waitFor({ state: 'hidden' });
+  await go(damaged, 'Settings');
+  await damaged.getByLabel('Business name').fill('Sample Studio');
+  await damaged.getByRole('button', { name: 'Save business profile' }).click();
+  await notice(damaged, 'Saved records could not be read.');
+  assert.equal(await damaged.evaluate((storageKey) => localStorage.getItem(storageKey), key), '{damaged');
 
   const concurrent = await desktop.context().newPage();
   await concurrent.goto(url);
