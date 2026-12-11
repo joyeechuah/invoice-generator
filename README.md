@@ -6,7 +6,7 @@ A browser-based MYR invoice tool for a small business. Set up your business prof
 
 Use the same browser profile and site address each time. Invoices and the business profile are kept in that browser. Download a backup before changing browser, site address or computer.
 
-- In **Backup and restore**, choose **Download backup** and save the JSON file somewhere private. It contains client and business details.
+- In **Settings → Backup and restore**, choose **Download backup** and save the JSON file somewhere private. It contains client and business details.
 - To restore, choose the JSON file and select **Restore backup**. Identical records are skipped. A conflict stops the entire restore. If a saved business profile is already present, it is kept.
 - If this version is served at the same address as the original Mimo app, it reads the old invoice and profile data automatically. Old invoices keep their stored totals and original numbers. If two legacy records share a number, give the invoice a unique number when editing it. The original app did not retain the issuer on each invoice, so those invoices show the current business profile until edited and saved. A GitHub Pages deployment starts with its own browser storage. If the original Mimo address already has records, keep it accessible until those records have been exported from that address.
 

@@ -53,7 +53,11 @@ async function item(page, index, description, quantity, price) {
   await row.getByLabel('Quantity').fill(quantity);
   await row.getByLabel('Unit price (RM)').fill(price);
 }
+async function go(page, name) {
+  await page.getByRole('navigation').getByRole('button', { name, exact: true }).click();
+}
 async function archive(page, count) {
+  await go(page, 'Invoice history');
   assert.equal(await page.locator('.archive-list li').count(), count);
 }
 async function acceptNextDialog(page) {
@@ -71,30 +75,36 @@ try {
   browser = await chromium.launch({ channel, headless: true });
   const desktop = await screen(1366, 900);
   await desktop.goto(url);
-  await heading(desktop, 'Invoices');
+  await heading(desktop, 'Create invoice');
   assert.equal(await desktop.getByLabel('Invoice number').inputValue(), 'INV-001');
-  await desktop.getByLabel('Client name').fill('Test without business profile');
+  await desktop.getByLabel('Customer or company').fill('Test without business profile');
   await item(desktop, 1, 'Printing', '1', '2.00');
   await desktop.getByRole('button', { name: 'Save invoice', exact: true }).click();
   await notice(desktop, 'Save your business profile');
   assert.equal(await desktop.getByRole('button', { name: 'Print / Save PDF' }).count(), 0);
+  await go(desktop, 'Settings');
+  await heading(desktop, 'Settings');
   await desktop.getByLabel('Business name').fill('Example Print Studio');
   await desktop.getByLabel('Business address').fill('12 Sample Lane\nSample Town');
   await desktop.getByLabel('Phone').fill('03-0000 0000');
   await desktop.getByLabel('Email', { exact: true }).fill('studio@example.com');
   await desktop.getByRole('button', { name: 'Save business profile' }).click();
   await notice(desktop, 'Business profile saved.');
-  await desktop.getByLabel('Client name').fill('Example Customer');
-  await desktop.getByLabel('Client address').fill('16 Sample Street');
-  await desktop.getByLabel('Invoice date').fill('2026-12-11');
+  await go(desktop, 'Create invoice');
+  await desktop.getByLabel('Customer or company').fill('Example Customer');
+  await desktop.getByLabel('Billing address').fill('16 Sample Street');
+  await desktop.getByLabel('Issue date').fill('2026-12-11');
   await item(desktop, 1, 'Sticker printing', '0.5', '0.335');
   await desktop.getByRole('button', { name: 'Save invoice', exact: true }).click();
   await notice(desktop, 'Check item 1.');
+  // Regression: an unreadable row must not leave a partial running total that looks final.
+  assert.equal(await desktop.locator('.editor-total strong').innerText(), '—');
   await item(desktop, 1, 'Sticker printing', '0.5', '2.01');
-  await desktop.getByRole('button', { name: '+ Add item' }).click();
+  await desktop.getByRole('button', { name: 'Add line item' }).click();
   await item(desktop, 2, 'Design fee', '0.5', '2.01');
-  await desktop.getByLabel('Notes (optional)').fill('Thank you for your order.');
+  await desktop.getByLabel('Payment terms and notes (optional)').fill('Thank you for your order.');
   assert.match(await desktop.locator('.paper-total').innerText(), /2\.02/);
+  assert.match(await desktop.locator('.editor-total strong').innerText(), /2\.02/);
   await fits(desktop);
   await desktop.screenshot({ path: quality('invoice-desktop.png'), fullPage: true });
 
@@ -104,13 +114,24 @@ try {
   const original = (await readLocal(desktop)).invoices[0];
   await desktop.getByRole('button', { name: 'Mark as paid' }).click();
   await notice(desktop, 'marked as paid');
+  await go(desktop, 'Create invoice');
   await desktop.getByRole('button', { name: 'Edit invoice' }).click();
-  await desktop.getByLabel('Notes (optional)').fill('Edited payment note.');
+  await heading(desktop, 'Edit invoice');
+  await desktop.getByLabel('Payment terms and notes (optional)').fill('Edited payment note.');
   await desktop.getByRole('button', { name: 'Save changes' }).click();
   await notice(desktop, 'Invoice changes saved.');
   assert.equal((await readLocal(desktop)).invoices[0].id, original.id);
+  // Regression: the Edit button must not turn into the Save button mid-click and submit the unchanged form.
+  assert.equal((await readLocal(desktop)).invoices[0].invoiceData.notes, 'Edited payment note.');
   assert.equal((await readLocal(desktop)).invoices[0].status, 'Paid');
   await archive(desktop, 1);
+  // Regression: printing from Invoice history must still print the open invoice, not a blank page.
+  await desktop.emulateMedia({ media: 'print' });
+  assert.equal(await desktop.locator('.invoice-paper').count(), 1);
+  assert.match(await desktop.locator('.invoice-paper').innerText(), /Edited payment note/);
+  await desktop.emulateMedia({ media: 'screen' });
+  assert.equal(await desktop.locator('.invoice-paper').isVisible(), false);
+  await go(desktop, 'Create invoice');
 
   await desktop.evaluate(() => { window.print = () => { document.documentElement.dataset.printed = 'true'; }; });
   await desktop.getByRole('button', { name: 'Print / Save PDF' }).click();
@@ -128,6 +149,7 @@ try {
   await desktop.getByLabel('Invoice number').fill('INV-002');
   await desktop.getByRole('button', { name: 'Save invoice', exact: true }).click();
   await heading(desktop, 'INV-002');
+  await go(desktop, 'Invoice history');
   const second = desktop.locator('.archive-list li').filter({ hasText: 'INV-002' });
   await acceptNextDialog(desktop);
   await second.getByRole('button', { name: 'Delete' }).click();
@@ -135,11 +157,13 @@ try {
   await archive(desktop, 1);
   await desktop.reload();
   assert.equal(await desktop.getByLabel('Invoice number').inputValue(), 'INV-003');
+  await go(desktop, 'Invoice history');
   await desktop.getByRole('searchbox').fill('unmatched');
   assert.equal(await desktop.getByText('No invoices match your search.').isVisible(), true);
   await desktop.getByRole('searchbox').fill('example customer');
   await archive(desktop, 1);
 
+  await go(desktop, 'Settings');
   const download = desktop.waitForEvent('download');
   await desktop.getByRole('button', { name: 'Download backup' }).click();
   const file = await download;
@@ -152,6 +176,7 @@ try {
   await mobile.goto(url);
   await archive(mobile, 0);
   await fits(mobile);
+  await go(mobile, 'Settings');
   const input = mobile.getByLabel('Choose backup file');
   await input.setInputFiles({ name: 'invalid.json', mimeType: 'application/json', buffer: Buffer.from('{}') });
   await notice(mobile, 'could not be read as an Invoice Generator backup');
@@ -160,11 +185,14 @@ try {
   await notice(mobile, 'Backup restored.');
   await archive(mobile, 1);
   assert.equal((await readLocal(mobile)).profile.name, 'Example Print Studio');
+  await go(mobile, 'Create invoice');
   assert.equal(await mobile.getByLabel('Invoice number').inputValue(), 'INV-003');
+  await go(mobile, 'Settings');
   await input.setInputFiles(quality('fixture-backup.json'));
   await mobile.getByRole('button', { name: 'Restore backup', exact: true }).click();
   await notice(mobile, 'Backup restored.');
   await archive(mobile, 1);
+  await go(mobile, 'Settings');
 
   const conflict = structuredClone(backup);
   conflict.book.invoices[0].status = 'Draft';
@@ -173,6 +201,7 @@ try {
   await notice(mobile, 'Backup conflict');
   assert.equal((await readLocal(mobile)).invoices[0].status, 'Paid');
   await mobile.getByRole('button', { name: 'Cancel restore' }).click();
+  await go(mobile, 'Invoice history');
   await mobile.getByRole('button', { name: 'Open INV-001' }).click();
   await heading(mobile, 'INV-001');
   assert.match(await mobile.getByRole('article', { name: 'Invoice preview' }).innerText(), /Edited payment note/);
@@ -199,23 +228,28 @@ try {
 
   const concurrent = await desktop.context().newPage();
   await concurrent.goto(url);
+  await go(desktop, 'Invoice history');
   await desktop.getByRole('button', { name: 'Open INV-001' }).click();
   await desktop.getByRole('button', { name: 'Edit invoice' }).click();
-  await desktop.getByLabel('Notes (optional)').fill('Stale change');
+  await desktop.getByLabel('Payment terms and notes (optional)').fill('Stale change');
+  await go(concurrent, 'Invoice history');
   await concurrent.getByRole('button', { name: 'Open INV-001' }).click();
   await concurrent.getByRole('button', { name: 'Edit invoice' }).click();
   await item(concurrent, 1, 'Sticker printing', '1', '4.00');
   await concurrent.getByRole('button', { name: 'Save changes' }).click();
   await notice(concurrent, 'Invoice changes saved.');
-  await desktop.locator('.profile-panel summary').click();
+  await go(desktop, 'Settings');
+
   await desktop.getByLabel('Phone').fill('03-2222 0000');
   await desktop.getByLabel('Business name').fill('Updated Print Studio');
   await desktop.getByRole('button', { name: 'Save business profile' }).click();
   await notice(desktop, 'Business profile saved.');
+  await go(desktop, 'Create invoice');
   await desktop.getByRole('button', { name: 'Save changes' }).click();
   await notice(desktop, 'changed in another tab');
   assert.equal((await readLocal(desktop)).invoices[0].grandTotal, 5.01);
   await acceptNextDialog(desktop);
+  await go(desktop, 'Invoice history');
   await desktop.getByRole('button', { name: 'Open INV-001' }).click();
   await heading(desktop, 'INV-001');
   assert.match(await desktop.locator('.paper-total').innerText(), /5\.01/);
@@ -230,6 +264,7 @@ try {
   await long.goto(url);
   await long.evaluate(({ key, book }) => localStorage.setItem(key, JSON.stringify(book)), { key, book: longRecord });
   await long.reload();
+  await go(long, 'Invoice history');
   await long.getByRole('button', { name: 'Open INV-001' }).click();
   await heading(long, 'INV-001');
   await long.pdf({ path: quality('invoice-qa-long.pdf'), preferCSSPageSize: true, printBackground: true });
@@ -245,6 +280,7 @@ try {
   boundaryInvoice.invoiceData.notes = 'Payment within 30 days.\nQuote the invoice number when paying.';
   await long.evaluate(({ key, book }) => localStorage.setItem(key, JSON.stringify(book)), { key, book: boundaryBook });
   await long.reload();
+  await go(long, 'Invoice history');
   await long.getByRole('button', { name: 'Open INV-001' }).click();
   await heading(long, 'INV-001');
   const boundaryPDF = await long.pdf({
@@ -264,6 +300,7 @@ try {
     boundaryInvoice.invoiceData.notes = notes.concat(closingNote).join('\n');
     await long.evaluate(({ key, book }) => localStorage.setItem(key, JSON.stringify(book)), { key, book: boundaryBook });
     await long.reload();
+    await go(long, 'Invoice history');
     await long.getByRole('button', { name: 'Open INV-001' }).click();
     await heading(long, 'INV-001');
     const oversizedPDF = await long.pdf({ preferCSSPageSize: true, printBackground: true });
@@ -278,7 +315,7 @@ try {
   const traditional = await screen(1440, 1000);
   await traditional.goto(url);
   await traditional.getByLabel('App language').selectOption('zh-Hant');
-  await heading(traditional, '發票');
+  await heading(traditional, '建立發票');
   assert.equal(await traditional.title(), '發票產生器');
   assert.equal(await traditional.locator('html').getAttribute('lang'), 'zh-Hant');
   assert.equal(await traditional.getByLabel('發票列印語言').inputValue(), 'en');
@@ -295,11 +332,13 @@ try {
     assert.equal(await locator.inputValue(), final);
   }
 
+  await go(traditional, '設定');
   await compose(traditional.getByLabel('商家名稱'), '印', '示範印務', true);
   assert.equal(await readLocal(traditional), null);
   await compose(traditional.getByLabel('商家地址'), '吉', '吉隆坡');
   await traditional.getByRole('button', { name: '儲存商家資料' }).click();
   await notice(traditional, '商家資料已儲存。');
+  await go(traditional, '建立發票');
   await compose(traditional.getByLabel('客戶名稱'), '客', '測試客戶');
   await compose(traditional.getByLabel('客戶地址'), '雪', '雪蘭莪州');
   await compose(traditional.getByLabel('項目說明'), '傳', '傳單印刷');
@@ -309,9 +348,9 @@ try {
   await traditional.getByLabel('發票日期', { exact: true }).fill('2026-12-11');
 
   for (const [printLanguage, title, notes, chop, signer] of [
-    ['en', 'Invoice', 'Notes', 'Chop & Sign', 'Authorised Signature'],
+    ['en', 'INVOICE', 'NOTES', 'Chop & Sign', 'Authorised Signature'],
     ['zh-Hant', '發票', '備註', '蓋章及簽名', '授權簽名'],
-    ['bilingual', 'Invoice 發票', 'Notes 備註', 'Chop & Sign 蓋章及簽名', 'Authorised Signature 授權簽名'],
+    ['bilingual', 'INVOICE 發票', 'NOTES 備註', 'Chop & Sign 蓋章及簽名', 'Authorised Signature 授權簽名'],
   ]) {
     await traditional.getByLabel('發票日期', { exact: true }).fill('2026-12-11');
     await traditional.getByLabel('發票列印語言').selectOption(printLanguage);
@@ -337,7 +376,8 @@ try {
   await traditional.evaluate(() => { document.activeElement.blur(); window.scrollTo(0, 0); });
   await traditional.screenshot({ path: quality('localized-main.png'), fullPage: true });
   await traditional.reload();
-  await heading(traditional, '發票');
+  await heading(traditional, '建立發票');
+  await go(traditional, '設定');
   const exportEvent = traditional.waitForEvent('download');
   await traditional.getByRole('button', { name: '下載備份' }).click();
   const exportFile = await exportEvent;
@@ -345,6 +385,7 @@ try {
   const phone = await screen(375, 820);
   await phone.goto(url);
   await phone.getByLabel('App language').selectOption('zh-Hant');
+  await go(phone, '設定');
   await phone.getByLabel('選擇備份檔案').setInputFiles(quality('localized-backup.json'));
   await phone.getByRole('button', { name: '還原備份', exact: true }).click();
   await notice(phone, '備份已還原。');
@@ -360,6 +401,7 @@ try {
     assert.equal(record.items[0].description, '傳單印刷');
   }
 
+  await go(phone, '發票記錄');
   await phone.getByRole('button', { name: '開啟發票 INV-003' }).click();
   await phone.evaluate(() => { document.activeElement.blur(); window.scrollTo(0, 0); });
   await phone.screenshot({ path: quality('localized-phone.png'), fullPage: true });
@@ -373,6 +415,7 @@ try {
   longInvoice.grandTotal = 1044;
   await traditional.evaluate(({ key, book }) => localStorage.setItem(key, JSON.stringify(book)), { key, book: translatedLong });
   await traditional.reload();
+  await go(traditional, '發票記錄');
   await traditional.getByRole('button', { name: '開啟發票 INV-002' }).click();
   await heading(traditional, 'INV-002');
   assert.equal(await traditional.locator('.paper-table tbody tr').first().locator('td').nth(1).innerText(), '1,000');
