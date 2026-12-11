@@ -268,3 +268,20 @@ test('keeps an unchanged historical invoice number verbatim when saving other fi
   assert.equal(renumbered.invoices[0].invoiceData.invoiceNo, 'INV-021');
   assert.equal(nextNumber(renumbered), 'INV-022');
 });
+
+test('keeps an unchanged historical client name verbatim and tidies one the user edits', () => {
+  const originalName = '  Sample Client  ';
+  const book = readBook(stored({ seamay_invoices: [{ ...oldRecord, invoiceData: { ...oldDetails, to: originalName, toAddress: '' }, status: 'Unpaid' }] }));
+  const original = book.invoices[0];
+  const details = { ...original.invoiceData, notes: 'Checked' };
+  const edited = saveInvoice(book, details, original.items, original.id, 'unused', legacyDate);
+  // Only the notes changed, so the saved client details differ only in the notes.
+  assert.deepEqual(edited.invoices[0].invoiceData, details);
+  assert.equal(edited.invoices[0].invoiceData.to, originalName);
+  const renamed = saveInvoice(edited, { ...details, to: '  Renamed Client  ' }, original.items, original.id, 'unused', legacyDate);
+  assert.equal(renamed.invoices[0].invoiceData.to, 'Renamed Client');
+  // New invoices are still tidied.
+  const fresh = saveInvoice(emptyBook(), { ...details, to: '  New Client  ', invoiceNo: ' INV-030 ' }, [item], undefined, 'new-id', legacyDate);
+  assert.equal(fresh.invoices[0].invoiceData.to, 'New Client');
+  assert.equal(fresh.invoices[0].invoiceData.invoiceNo, 'INV-030');
+});
