@@ -339,10 +339,11 @@ export function saveInvoice(book: InvoiceBook, details: InvoiceDetails, rows: In
     JSON.stringify(existing.items.filter((item) => !isBlank(item))) === JSON.stringify(items);
   if (!preservePricing) validateItems(items);
   const savedLanguage = printLanguage ?? existing?.printLanguage;
-  const invoiceNo = details.invoiceNo === existing?.invoiceData.invoiceNo ? details.invoiceNo : details.invoiceNo.trim();
+  // Tidy what the user typed, but keep an unchanged historical value exactly as it was saved.
+  const tidy = (field: 'to' | 'invoiceNo') => details[field] === existing?.invoiceData[field] ? details[field] : details[field].trim();
   const invoice: SavedInvoice = {
     id: existing?.id ?? id,
-    invoiceData: { ...details, to: details.to.trim(), invoiceNo },
+    invoiceData: { ...details, to: tidy('to'), invoiceNo: tidy('invoiceNo') },
     items: preservePricing ? existing.items : items,
     grandTotal: preservePricing ? existing.grandTotal : calculate(items).total / 100,
     status: existing?.status ?? 'Unpaid', savedAt: existing?.savedAt ?? timestamp,
