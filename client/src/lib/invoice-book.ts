@@ -172,19 +172,38 @@ export function validDate(value: string) {
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }
 
+export type DetailField = 'to' | 'invoiceNo' | 'date';
+export type ItemField = 'description' | 'quantity' | 'unitPrice';
+
+/** Invoice fields that would stop a save, in form order. Saving uses the same checks. */
+export function detailProblems(details: InvoiceDetails): DetailField[] {
+  const problems: DetailField[] = [];
+  if (!details.to.trim()) problems.push('to');
+  if (!details.invoiceNo.trim()) problems.push('invoiceNo');
+  if (!validDate(details.date)) problems.push('date');
+  return problems;
+}
+
+/** Item fields that would stop a save. Blank rows are skipped by saveInvoice, so check only filled rows. */
+export function itemProblems(item: InvoiceItem): ItemField[] {
+  const problems: ItemField[] = [];
+  if (!item.description.trim()) problems.push('description');
+  const quantity = scaled(item.quantity, 3);
+  const sen = scaled(item.unitPrice, 2);
+  if (quantity === null || quantity === 0) problems.push('quantity');
+  // An unreadable price, or a line amount above the supported maximum.
+  if (sen === null || (quantity !== null && lineAmount(item) === null)) problems.push('unitPrice');
+  return problems;
+}
+
 function validateDetails(details: InvoiceDetails) {
-  if (!details.to.trim() || !validDate(details.date) || !details.invoiceNo.trim()) {
-    throw new InvoiceMessage('badDetails');
-  }
+  if (detailProblems(details).length) throw new InvoiceMessage('badDetails');
 }
 
 function validateItems(items: InvoiceItem[]) {
   if (!items.length) throw new InvoiceMessage('noItems');
   items.forEach((item, index) => {
-    const quantity = scaled(item.quantity, 3);
-    if (!item.description.trim() || quantity === null || quantity === 0 || lineAmount(item) === null) {
-      throw new InvoiceMessage('badItem', { n: index + 1 });
-    }
+    if (itemProblems(item).length) throw new InvoiceMessage('badItem', { n: index + 1 });
   });
   if (calculate(items).total > 99999999999) throw new InvoiceMessage('largeTotal');
 }

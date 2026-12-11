@@ -1,8 +1,8 @@
 import * as React from 'react';
 import {
-  blankItem, bookKey, calculate, emptyBook, isBlank, makeBackup, mergeBooks, nextNumber, readBackup, readBook,
+  blankItem, bookKey, calculate, detailProblems, emptyBook, isBlank, itemProblems, makeBackup, mergeBooks, nextNumber, readBackup, readBook,
   saveInvoice,
-  type CompanyProfile, type InvoiceBook, type InvoiceDetails, type InvoiceItem, type SavedInvoice,
+  type CompanyProfile, type DetailField, type InvoiceBook, type ItemField, type InvoiceDetails, type InvoiceItem, type SavedInvoice,
 } from '../lib/invoice-book';
 import { InvoicePreview, displayDate, invoiceTotal } from './InvoicePreview';
 import { Icon } from './icons';
@@ -21,6 +21,28 @@ const views: { view: View; label: Message; icon: 'file' | 'history' | 'settings'
   { view: 'settings', label: 'navSettings', icon: 'settings', heading: 'settings-heading' },
 ];
 type Notice = { message: string; error?: boolean };
+type Checks = { details: boolean; items: boolean; takenNumber?: string };
+const noChecks: Checks = { details: false, items: false };
+const detailMessages: Record<DetailField, Message> = { to: 'errTo', invoiceNo: 'errInvoiceNo', date: 'errDate' };
+const itemMessages: Record<ItemField, Message> = { description: 'errDescription', quantity: 'errQuantity', unitPrice: 'errPrice' };
+
+/** Field id -> message, in form order, using the same checks as saving. */
+function collectErrors(details: InvoiceDetails, items: InvoiceItem[], checks: Checks) {
+  const errors = new Map<string, Message>();
+  // detailProblems returns fields in form order: customer, invoice number, issue date.
+  if (checks.details) for (const field of detailProblems(details)) errors.set('field-' + field, detailMessages[field]);
+  if (!errors.has('field-invoiceNo') && checks.takenNumber !== undefined && details.invoiceNo === checks.takenNumber) {
+    errors.set('field-invoiceNo', 'errNumberTaken');
+  }
+  if (checks.items) {
+    if (items.every(isBlank)) errors.set('item-0-description', itemMessages.description);
+    items.forEach((row, index) => {
+      if (isBlank(row)) return;
+      for (const field of itemProblems(row)) errors.set('item-' + index + '-' + field, itemMessages[field]);
+    });
+  }
+  return errors;
+}
 
 function localDate() {
   const date = new Date();
@@ -82,6 +104,8 @@ export function InvoiceGenerator() {
   const [importFile, setImportFile] = React.useState<{ book: InvoiceBook; name: string }>();
   const running = React.useRef(false);
   const [view, setView] = React.useState<View>('create');
+  const [checks, setChecks] = React.useState<Checks>(noChecks);
+  const [pane, setPane] = React.useState<'edit' | 'preview'>('edit');
   const pendingFocus = React.useRef<string | null>(null);
   React.useEffect(() => {
     if (!pendingFocus.current) return;
@@ -147,6 +171,11 @@ export function InvoiceGenerator() {
     }
   }
 
+  function clearChecks() {
+    setChecks(noChecks);
+    setPane('edit');
+  }
+
   function reset(source = book) {
     setDetails(newDetails(source));
     setPrintLanguage('en');
@@ -155,6 +184,7 @@ export function InvoiceGenerator() {
     setSelectedId(undefined);
     setEditBase(undefined);
     setDirty(false);
+    clearChecks();
   }
 
   function focusEditor() {
@@ -194,6 +224,7 @@ export function InvoiceGenerator() {
     }
     setItems(invoice.items.length ? invoice.items : [blankItem()]);
     setNotice(null);
+    clearChecks();
     focusEditor();
   }
 
@@ -212,17 +243,30 @@ export function InvoiceGenerator() {
   async function submitInvoice(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (mode === 'view' || !finishComposition()) return;
+    let failed: string | undefined;
     const updated = await commit((latest) => {
-      if (!selectedId && !latest.profile.name.trim()) throw new InvoiceMessage('needProfile');
-      if (editBase && !latest.invoices.some((invoice) =>
-        invoice.id === editBase.id && JSON.stringify(invoice.invoiceData) === JSON.stringify(editBase.invoiceData) &&
-        JSON.stringify(invoice.items) === JSON.stringify(editBase.items) &&
-        printLanguageFor(invoice) === printLanguageFor(editBase))) {
-        throw new InvoiceMessage('stale');
+      try {
+        return saveChecked(latest);
+      } catch (error) {
+        if (error instanceof InvoiceMessage) failed = error.key;
+        throw error;
       }
-      return saveInvoice(latest, details, items, selectedId, crypto.randomUUID(), new Date().toISOString(), printLanguage);
     }, t(mode === 'edit' ? 'changesSaved' : 'saved'));
-    if (!updated) return;
+    if (!updated) {
+      // Mark the fields that stopped the save and move focus to the first one.
+      const next = {
+        details: checks.details || ['badDetails', 'badItem', 'noItems'].includes(failed ?? ''),
+        items: checks.items || failed === 'badItem' || failed === 'noItems',
+        takenNumber: failed === 'duplicateNumber' ? details.invoiceNo : checks.takenNumber,
+      };
+      const first = collectErrors(details, items, next).keys().next().value;
+      if (first) {
+        setChecks(next);
+        setPane('edit');
+        pendingFocus.current = first;
+      }
+      return;
+    }
     const saved = updated.invoices.find((invoice) => invoice.id === selectedId) ?? updated.invoices.at(-1);
     if (saved) {
       setSelectedId(saved.id);
@@ -231,8 +275,20 @@ export function InvoiceGenerator() {
       setMode('view');
       setEditBase(undefined);
       setDirty(false);
+      clearChecks();
       focusEditor();
     }
+  }
+
+  function saveChecked(latest: InvoiceBook) {
+    if (!selectedId && !latest.profile.name.trim()) throw new InvoiceMessage('needProfile');
+    if (editBase && !latest.invoices.some((invoice) =>
+      invoice.id === editBase.id && JSON.stringify(invoice.invoiceData) === JSON.stringify(editBase.invoiceData) &&
+      JSON.stringify(invoice.items) === JSON.stringify(editBase.items) &&
+      printLanguageFor(invoice) === printLanguageFor(editBase))) {
+      throw new InvoiceMessage('stale');
+    }
+    return saveInvoice(latest, details, items, selectedId, crypto.randomUUID(), new Date().toISOString(), printLanguage);
   }
 
   async function setPaid(invoice: SavedInvoice) {
@@ -295,6 +351,16 @@ export function InvoiceGenerator() {
   const printable = mode !== 'view' || viewed;
   const words = book.profile.name.trim().split(/\s+/).filter(Boolean);
   const initials = (words.length > 1 ? words.slice(0, 2).map((word) => Array.from(word)[0]) : Array.from(words[0] ?? '').slice(0, 2)).join('').toUpperCase();
+  const errors = collectErrors(details, items, checks);
+  const field = (id: string, className: string | undefined, label: string, control: React.ReactElement<React.InputHTMLAttributes<HTMLInputElement>>) => {
+    const error = errors.get(id);
+    return (
+      <div className={className ? 'field ' + className : 'field'}>
+        <label>{label}{React.cloneElement(control, { id, 'aria-invalid': error ? true : undefined, 'aria-describedby': error ? id + '-error' : undefined })}</label>
+        {error && <p className="field-error" id={id + '-error'}>{t(error)}</p>}
+      </div>
+    );
+  };
   const sectionTitle = (step: string, key: Message, id: string) => (
     <h2 className="section-title" id={id}><span className="step" aria-hidden="true">{step}</span>{t(key)}</h2>
   );
@@ -353,7 +419,15 @@ export function InvoiceGenerator() {
         <div className={'notice no-print' + (notice?.error ? ' error' : '')} role="status" aria-live="polite" hidden={!notice}>{notice?.message}</div>
 
         {view === 'create' && (
-          <main className="workspace">
+          <main className="workspace" data-pane={pane}>
+            <div className="pane-switch no-print" role="group" aria-label={t('paneSwitch')}>
+              {(['edit', 'preview'] as const).map((target) => (
+                <button key={target} type="button" aria-pressed={pane === target} onClick={() => {
+                  setPane(target);
+                  window.scrollTo({ top: 0 });
+                }}>{t(target === 'preview' ? 'panePreview' : mode === 'view' ? 'paneDetails' : 'paneEdit')}</button>
+              ))}
+            </div>
             <section className="editor-panel no-print" aria-labelledby="editor-heading">
               <div className="editor-head">
                 <p className="eyebrow">{t('invoiceBuilder')}</p>
@@ -389,7 +463,7 @@ export function InvoiceGenerator() {
                   <section className="form-section">
                     {sectionTitle('02', 'sectionCustomer', 'customer-title')}
                     <div className="field-grid">
-                      <label className="field-wide">{t('clientName')}<input required autoComplete="organization" value={details.to} onChange={(event) => updateDetails('to', event.target.value)} /></label>
+                      {field('field-to', 'field-wide', t('clientName'), <input required autoComplete="organization" value={details.to} onChange={(event) => updateDetails('to', event.target.value)} />)}
                       <label className="field-wide">{t('clientAddress')}<textarea rows={3} value={details.toAddress} onChange={(event) => updateDetails('toAddress', event.target.value)} /></label>
                     </div>
                   </section>
@@ -397,8 +471,8 @@ export function InvoiceGenerator() {
                   <section className="form-section">
                     {sectionTitle('03', 'sectionInvoice', 'details-title')}
                     <div className="field-grid">
-                      <label>{t('number')}<input required value={details.invoiceNo} onChange={(event) => updateDetails('invoiceNo', event.target.value)} /></label>
-                      <label>{t('date')}<input required type="date" value={details.date} onChange={(event) => updateDetails('date', event.target.value)} /></label>
+                      {field('field-invoiceNo', undefined, t('number'), <input required value={details.invoiceNo} onChange={(event) => updateDetails('invoiceNo', event.target.value)} />)}
+                      {field('field-date', undefined, t('date'), <input required type="date" value={details.date} onChange={(event) => updateDetails('date', event.target.value)} />)}
                     </div>
                     <label className="print-language">{t('printLanguage')}
                       <select value={printLanguage} onChange={(event) => {
@@ -423,18 +497,26 @@ export function InvoiceGenerator() {
                           <fieldset key={index} className="item">
                             <legend>{t('item', { n: index + 1 })}</legend>
                             <div className="item-fields">
-                              <label className="item-description">{t('description')}<input list="printing-services" value={row.description} onChange={(event) => change('description', event.target.value)} /></label>
-                              <label>{t('quantity')}<input inputMode="decimal" value={row.quantity} onChange={(event) => change('quantity', event.target.value)} /></label>
-                              <label>{t('price')}<input inputMode="decimal" value={row.unitPrice} onChange={(event) => change('unitPrice', event.target.value)} /></label>
+                              {field('item-' + index + '-description', 'item-description', t('description'), <input list="printing-services" value={row.description} onChange={(event) => change('description', event.target.value)} />)}
+                              {field('item-' + index + '-quantity', undefined, t('quantity'), <input inputMode="decimal" value={row.quantity} onChange={(event) => change('quantity', event.target.value)} />)}
+                              {field('item-' + index + '-unitPrice', undefined, t('price'), <input inputMode="decimal" value={row.unitPrice} onChange={(event) => change('unitPrice', event.target.value)} />)}
                               <p className="item-amount">{t('paperAmount')}<strong>{amount === null ? '—' : formatMoney(amount / 100)}</strong></p>
                               <label className="item-reference">{t('reference')}{' '}<span>{t('optional')}</span><input value={row.item} onChange={(event) => change('item', event.target.value)} /></label>
-                              <button type="button" className="button text remove" aria-label={t('removeItem', { n: index + 1 })} onClick={() => updateItems(items.filter((_, itemIndex) => itemIndex !== index))}><Icon name="trash" />{t('remove')}</button>
+                              <button type="button" className="button text remove" aria-label={t('removeItem', { n: index + 1 })} onClick={() => {
+                                const remaining = items.filter((_, itemIndex) => itemIndex !== index);
+                                updateItems(remaining);
+                                // Keep keyboard focus in the list: the row that moved up, else the one before.
+                                pendingFocus.current = 'item-' + Math.max(0, Math.min(index, remaining.length - 1)) + '-description';
+                              }}><Icon name="trash" />{t('remove')}</button>
                             </div>
                           </fieldset>
                         );
                       })}
                     </div>
-                    <button type="button" className="button text add-item" onClick={() => updateItems([...items, blankItem()])}><Icon name="plus" />{t('addItem')}</button>
+                    <button type="button" className="button text add-item" onClick={() => {
+                      updateItems([...items, blankItem()]);
+                      pendingFocus.current = 'item-' + items.length + '-description';
+                    }}><Icon name="plus" />{t('addItem')}</button>
                     <div className="editor-total"><span>{t('paperTotal')}</span><strong>{total === null ? '—' : formatMoney(total / 100)}</strong></div>
                   </section>
 

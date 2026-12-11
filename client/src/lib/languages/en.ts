@@ -130,5 +130,16 @@ export default {
   "restoreTitle": "Restore your data",
   "restoreDescription": "Merge a backup file that you downloaded earlier.",
   "paperFrom": "From",
-  "notSaved": "Not saved"
+  "notSaved": "Not saved",
+  "errTo": "Enter the customer or company name.",
+  "errInvoiceNo": "Enter an invoice number.",
+  "errNumberTaken": "This invoice number is already in use. Enter a different one.",
+  "errDate": "Enter a valid issue date.",
+  "errDescription": "Enter a description.",
+  "errQuantity": "Enter a quantity above 0, with up to 3 decimal places.",
+  "errPrice": "Enter a price in RM with up to 2 decimal places, for example 12.50.",
+  "paneSwitch": "Show the form or the preview",
+  "paneEdit": "Edit",
+  "paneDetails": "Details",
+  "panePreview": "Preview"
 } as const;

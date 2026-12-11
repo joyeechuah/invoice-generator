@@ -66,6 +66,9 @@ async function acceptNextDialog(page) {
 async function readLocal(page) {
   return page.evaluate((key) => JSON.parse(localStorage.getItem(key)), key);
 }
+async function focused(locator) {
+  return locator.evaluate((element) => element === document.activeElement);
+}
 async function fits(page) {
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
 }
@@ -91,17 +94,37 @@ try {
   await desktop.getByRole('button', { name: 'Save business profile' }).click();
   await notice(desktop, 'Business profile saved.');
   await go(desktop, 'Create invoice');
+  await desktop.getByLabel('Customer or company').fill('');
+  await desktop.getByRole('button', { name: 'Save invoice', exact: true }).click();
+  await notice(desktop, 'Enter a customer name');
+  const customer = desktop.getByLabel('Customer or company');
+  assert.equal(await customer.getAttribute('aria-invalid'), 'true');
+  assert.equal(await focused(customer), true);
+  assert.equal(await desktop.locator('#field-to-error').innerText(), 'Enter the customer or company name.');
   await desktop.getByLabel('Customer or company').fill('Example Customer');
   await desktop.getByLabel('Billing address').fill('16 Sample Street');
   await desktop.getByLabel('Issue date').fill('2026-12-11');
   await item(desktop, 1, 'Sticker printing', '0.5', '0.335');
   await desktop.getByRole('button', { name: 'Save invoice', exact: true }).click();
   await notice(desktop, 'Check item 1.');
+  const price = desktop.getByRole('group', { name: 'Item 1', exact: true }).getByLabel('Unit price (RM)');
+  assert.equal(await price.getAttribute('aria-invalid'), 'true');
+  assert.equal(await focused(price), true);
+  assert.match(await desktop.locator('#item-0-unitPrice-error').innerText(), /up to 2 decimal places/);
+  assert.equal(await desktop.getByLabel('Customer or company').getAttribute('aria-invalid'), null);
   // Regression: an unreadable row must not leave a partial running total that looks final.
   assert.equal(await desktop.locator('.editor-total strong').innerText(), '—');
   await item(desktop, 1, 'Sticker printing', '0.5', '2.01');
+  assert.equal(await price.getAttribute('aria-invalid'), null);
+  assert.equal(await desktop.locator('#item-0-unitPrice-error').count(), 0);
   await desktop.getByRole('button', { name: 'Add line item' }).click();
+  assert.equal(await focused(desktop.locator('#item-1-description')), true);
   await item(desktop, 2, 'Design fee', '0.5', '2.01');
+  await desktop.getByRole('button', { name: 'Add line item' }).click();
+  assert.equal(await focused(desktop.locator('#item-2-description')), true);
+  await desktop.getByRole('button', { name: 'Remove item 3' }).click();
+  assert.equal(await desktop.getByRole('group', { name: /^Item \d$/ }).count(), 2);
+  assert.equal(await focused(desktop.locator('#item-1-description')), true);
   await desktop.getByLabel('Payment terms and notes (optional)').fill('Thank you for your order.');
   assert.match(await desktop.locator('.paper-total').innerText(), /2\.02/);
   assert.match(await desktop.locator('.editor-total strong').innerText(), /2\.02/);
@@ -146,6 +169,8 @@ try {
   await desktop.getByLabel('Invoice number').fill(' inv-001 ');
   await desktop.getByRole('button', { name: 'Save invoice', exact: true }).click();
   await notice(desktop, 'already in use');
+  assert.equal(await desktop.getByLabel('Invoice number').getAttribute('aria-invalid'), 'true');
+  assert.match(await desktop.locator('#field-invoiceNo-error').innerText(), /already in use/);
   await desktop.getByLabel('Invoice number').fill('INV-002');
   await desktop.getByRole('button', { name: 'Save invoice', exact: true }).click();
   await heading(desktop, 'INV-002');
@@ -204,6 +229,11 @@ try {
   await go(mobile, 'Invoice history');
   await mobile.getByRole('button', { name: 'Open INV-001' }).click();
   await heading(mobile, 'INV-001');
+  const panes = mobile.getByRole('group', { name: 'Show the form or the preview' });
+  assert.equal(await panes.getByRole('button', { name: 'Details' }).getAttribute('aria-pressed'), 'true');
+  assert.equal(await mobile.getByRole('article', { name: 'Invoice preview' }).count(), 0);
+  await panes.getByRole('button', { name: 'Preview' }).click();
+  assert.equal(await mobile.locator('#editor-heading').isVisible(), false);
   assert.match(await mobile.getByRole('article', { name: 'Invoice preview' }).innerText(), /Edited payment note/);
   await fits(mobile);
   await mobile.screenshot({ path: quality('invoice-mobile.png'), fullPage: true });

@@ -75,4 +75,9 @@ Other tokens:
   - Remove buttons name their item.
   - Open buttons name their invoice number.
 - **Notices:** they use a polite live region.
+- **Field errors:** a failed save marks each field it rejected, explains the problem under the field and moves focus to the first one.
+  - The checks come from `detailProblems` and `itemProblems` in `invoice-book.ts`, the same functions Save uses, so the form and Save can never disagree.
+  - Fields use `aria-invalid` and `aria-describedby`, and a red border that does not rely on colour alone, because the message text is always shown.
+- **Item rows:** adding a row moves focus to its description. Removing a row moves focus to the row that took its place, or the one before.
+- **Phones and tablets:** an Edit / Preview switch (Details / Preview for a saved invoice) shows the form or the A4 preview, so neither is three screens away. Printing always shows the invoice, whichever is selected.
 - **Layout:** there is no horizontal overflow at 1440, 1280, 768, 390, 375 or 320px.

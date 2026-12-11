@@ -130,5 +130,16 @@ export default {
   "restoreTitle": "還原資料",
   "restoreDescription": "合併先前下載的備份檔案。",
   "paperFrom": "商家",
-  "notSaved": "未儲存"
+  "notSaved": "未儲存",
+  "errTo": "請輸入客戶名稱。",
+  "errInvoiceNo": "請輸入發票編號。",
+  "errNumberTaken": "這個發票編號已被使用，請改用其他編號。",
+  "errDate": "請輸入有效的發票日期。",
+  "errDescription": "請輸入項目說明。",
+  "errQuantity": "請輸入大於 0 的數量，最多 3 位小數。",
+  "errPrice": "請輸入單價（RM），最多 2 位小數，例如 12.50。",
+  "paneSwitch": "顯示表單或預覽",
+  "paneEdit": "編輯",
+  "paneDetails": "詳情",
+  "panePreview": "預覽"
 } as const;

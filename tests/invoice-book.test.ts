@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  calculate, emptyBook, mergeBooks, nextNumber, readBackup, readBook, saveInvoice,
+  calculate, detailProblems, emptyBook, itemProblems, mergeBooks, nextNumber, readBackup, readBook, saveInvoice,
   type InvoiceBook, type InvoiceDetails, type InvoiceItem,
 } from '../client/src/lib/invoice-book.ts';
 
@@ -22,6 +22,23 @@ test('rejects malformed, negative, or oversized numbers and incomplete lines', (
   }
   assert.throws(() => saveInvoice(emptyBook(), details, [{ ...item, description: '' }], undefined, 'test', '2026-12-11'));
   assert.throws(() => saveInvoice(emptyBook(), { ...details, date: '2026-02-29' }, [item], undefined, 'test', '2026-12-11'));
+});
+
+test('names the fields that stop a save, using the same rules as saving', () => {
+  assert.deepEqual(detailProblems(details), []);
+  assert.deepEqual(detailProblems({ ...details, to: ' ', invoiceNo: '', date: '2026-02-29' }), ['to', 'invoiceNo', 'date']);
+  assert.deepEqual(itemProblems(item), []);
+  assert.deepEqual(itemProblems({ ...item, description: '' }), ['description']);
+  assert.deepEqual(itemProblems({ ...item, quantity: '0' }), ['quantity']);
+  assert.deepEqual(itemProblems({ ...item, quantity: 'two', unitPrice: '1,50' }), ['quantity', 'unitPrice']);
+  assert.deepEqual(itemProblems({ ...item, quantity: '99999999', unitPrice: '99999999.99' }), ['unitPrice']);
+  const cases: InvoiceItem[] = ['', '0', '1', '1.5', '0.335', '1e4', '-1', '2.01', '99999999'].flatMap((quantity) =>
+    ['', '0', '2.01', '0.335', '1,50', '99999999.99'].flatMap((unitPrice) =>
+      ['', 'Printing'].map((description) => ({ item: '', description, quantity, unitPrice }))));
+  for (const row of cases) {
+    const accepted = (() => { try { saveInvoice(emptyBook(), details, [row], undefined, 'id', '2026-12-11'); return true; } catch { return false; } })();
+    assert.equal(itemProblems(row).length === 0, accepted, JSON.stringify(row));
+  }
 });
 
 test('allocates after the stored number and remembers the sequence after deletion', () => {
