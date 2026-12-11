@@ -143,5 +143,6 @@ export default {
   "paneEdit": "編輯",
   "paneDetails": "詳情",
   "panePreview": "預覽",
-  "profileConflict": "公司資料已在另一個分頁更新。你的修改仍在表單中，請檢查後再次儲存。"
+  "profileConflict": "公司資料已在另一個分頁更新。你的修改仍在表單中，請檢查後再次儲存。",
+  "backupTotal": "未還原此備份：發票 {number} 的總額與項目不符。資料沒有任何變更。"
 } as const;

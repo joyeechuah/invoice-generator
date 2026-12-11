@@ -343,8 +343,8 @@ export function InvoiceGenerator() {
     try {
       if (file.size > 16 * 1024 * 1024) throw new Error();
       setImportFile({ book: readBackup(await file.text()), name: file.name });
-    } catch {
-      setNotice({ message: t('invalidBackup'), error: true });
+    } catch (error) {
+      report(error, t('invalidBackup'));
     }
   }
 

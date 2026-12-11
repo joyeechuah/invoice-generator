@@ -186,7 +186,24 @@ export function makeBackup(book: InvoiceBook) {
 export function readBackup(text: string) {
   const backup = asObject(JSON.parse(text.replace(/^\uFEFF/, '')));
   if (backup.format !== 'invoice-generator' || backup.version !== 1) throw new Error('Unsupported invoice backup format.');
-  return parseBook(backup.book);
+  const book = parseBook(backup.book);
+  for (const invoice of book.invoices) checkHistoricalTotal(invoice);
+  return book;
+}
+
+/**
+ * A backup record that is not fully current (no issuer, or older pricing) skips the exact
+ * sen check, so it must still add up under one of the original app's two rules: later
+ * versions counted negative numbers as 0, earlier ones did not. Half a sen allows for
+ * floating-point sums. Only imports are checked: records already in the browser stay readable.
+ */
+function checkHistoricalTotal(invoice: SavedInvoice) {
+  if (invoice.issuer && !invoice.legacyPricing) return;
+  const totals = [undefined, 'unclamped' as const].map((pricing) =>
+    invoice.items.reduce((sum, item) => sum + historicalLineTotal(item, pricing), 0));
+  if (!totals.some((total) => Math.abs(total - invoice.grandTotal) < 0.005)) {
+    throw new InvoiceMessage('backupTotal', { number: invoice.invoiceData.invoiceNo });
+  }
 }
 
 const numberKey = (value: string) => value.trim().toUpperCase();
