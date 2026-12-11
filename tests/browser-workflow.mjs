@@ -336,6 +336,75 @@ try {
   assert.equal((await readLocal(desktop)).invoices[0].issuer.phone, '03-0000 0000');
   assert.equal(await desktop.locator('.paper-signature-issuer').innerText(), 'Example Print Studio');
 
+  // Two tabs on one browser profile: a stale tab must not erase or misreport the other tab's work.
+  const tabA = await screen(1280, 800);
+  await tabA.goto(url);
+  await tabA.evaluate((storageKey) => {
+    const profile = { name: 'Sample Studio', address: '1 Sample Road', phone: '07-111 1111', email: 'old@example.com' };
+    const invoice = (id, number, to) => ({
+      id, invoiceData: { to, toAddress: '', date: '2026-12-01', invoiceNo: number, notes: '' },
+      items: [{ item: '', description: 'Flyers', quantity: '1', unitPrice: '10.00' }],
+      grandTotal: 10, status: 'Unpaid', savedAt: '2026-12-01T00:00:00.000Z', issuer: profile,
+    });
+    localStorage.setItem(storageKey, JSON.stringify({
+      profile, lastNumber: '2', invoices: [invoice('tab-1', 'INV-001', 'Client One'), invoice('tab-2', 'INV-002', 'Client Two')],
+    }));
+  }, key);
+  await tabA.reload();
+  const tabB = await tabA.context().newPage();
+  tabB.setDefaultTimeout(6000);
+  tabB.on('pageerror', (error) => failures.push(error.message));
+  await tabB.goto(url);
+  const stored = async () => (await readLocal(tabA)).profile;
+
+  // Different fields: both changes are kept.
+  await go(tabA, 'Settings');
+  await tabA.getByLabel('Phone').fill('07-222 2222');
+  await tabA.getByRole('button', { name: 'Save business profile' }).click();
+  await notice(tabA, 'Business profile saved.');
+  await go(tabB, 'Settings');
+  await tabB.getByLabel('Email').fill('new@example.com');
+  await tabB.getByRole('button', { name: 'Save business profile' }).click();
+  await notice(tabB, 'Business profile saved.');
+  assert.deepEqual(await stored(), { name: 'Sample Studio', address: '1 Sample Road', phone: '07-222 2222', email: 'new@example.com' });
+  assert.equal(await tabB.getByLabel('Phone').inputValue(), '07-222 2222');
+
+  // Same field changed differently: nothing is overwritten until the user saves again.
+  await tabA.getByLabel('Phone').fill('07-333 3333');
+  await tabA.getByRole('button', { name: 'Save business profile' }).click();
+  await notice(tabA, 'Business profile saved.');
+  await tabB.getByLabel('Phone').fill('07-444 4444');
+  await tabB.getByRole('button', { name: 'Save business profile' }).click();
+  await notice(tabB, 'changed in another tab');
+  assert.equal((await stored()).phone, '07-333 3333');
+  assert.equal(await tabB.getByLabel('Phone').inputValue(), '07-444 4444');
+  await tabB.getByRole('button', { name: 'Save business profile' }).click();
+  await notice(tabB, 'Business profile saved.');
+  assert.equal((await stored()).phone, '07-444 4444');
+  assert.equal((await stored()).email, 'new@example.com');
+
+  // Delete, then a stale "Mark as paid" and "Delete" in the other tab report the real result.
+  await go(tabA, 'Invoice history');
+  await go(tabB, 'Invoice history');
+  await acceptNextDialog(tabB);
+  await tabB.locator('.archive-list li').filter({ hasText: 'INV-002' }).getByRole('button', { name: 'Delete' }).click();
+  await notice(tabB, 'Invoice deleted.');
+  await tabA.locator('.archive-list li').filter({ hasText: 'INV-002' }).getByRole('button', { name: 'Mark as paid' }).click();
+  await notice(tabA, 'no longer in your records');
+  assert.equal(await tabA.getByRole('status').filter({ hasText: 'marked as paid' }).count(), 0);
+  assert.equal(await tabA.locator('.archive-list li').count(), 1);
+  assert.deepEqual((await readLocal(tabA)).invoices.map((invoice) => invoice.invoiceData.invoiceNo), ['INV-001']);
+  await acceptNextDialog(tabB);
+  await tabB.locator('.archive-list li').filter({ hasText: 'INV-001' }).getByRole('button', { name: 'Delete' }).click();
+  await notice(tabB, 'Invoice deleted.');
+  await acceptNextDialog(tabA);
+  await tabA.locator('.archive-list li').filter({ hasText: 'INV-001' }).getByRole('button', { name: 'Delete' }).click();
+  // The same message is still showing from the step above, so wait for the list to empty first.
+  await tabA.locator('.archive-list').waitFor({ state: 'detached' });
+  await notice(tabA, 'no longer in your records');
+  assert.equal(await tabA.getByRole('status').filter({ hasText: 'Invoice deleted.' }).count(), 0);
+  await tabA.context().close();
+
   const long = await screen(1024, 768);
   const longRecord = structuredClone(backup.book);
   longRecord.invoices[0].items = Array.from({ length: 45 }, (_, index) =>
