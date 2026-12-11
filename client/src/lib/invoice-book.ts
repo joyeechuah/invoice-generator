@@ -5,7 +5,7 @@ export type CompanyProfile = { name: string; address: string; phone: string; ema
 export type InvoiceDetails = { to: string; toAddress: string; date: string; invoiceNo: string; notes: string };
 export type SavedInvoice = {
   id: string; invoiceData: InvoiceDetails; items: InvoiceItem[]; grandTotal: number;
-  status: 'Draft' | 'Unpaid' | 'Paid'; savedAt: string; issuer?: CompanyProfile; legacyPricing?: true; printLanguage?: PrintLanguage;
+  status: 'Draft' | 'Unpaid' | 'Partial' | 'Paid'; savedAt: string; issuer?: CompanyProfile; legacyPricing?: true | 'unclamped'; printLanguage?: PrintLanguage;
 };
 export type InvoiceBook = { profile: CompanyProfile; invoices: SavedInvoice[]; lastNumber: string };
 
@@ -55,20 +55,19 @@ function parseInvoices(value: unknown): SavedInvoice[] {
   const ids = new Set<string>();
   return value.map((input) => {
     const row = asObject(input);
-    const { id, grandTotal, status, savedAt } = row;
+    const { id, grandTotal, status, savedAt, legacyPricing, printLanguage } = row;
     if (typeof id !== 'string' || !id || ids.has(id) || typeof grandTotal !== 'number' ||
-        !Number.isFinite(grandTotal) || grandTotal < 0 || typeof savedAt !== 'string' ||
+        !Number.isFinite(grandTotal) || (grandTotal < 0 && legacyPricing !== 'unclamped') || typeof savedAt !== 'string' ||
         !Number.isFinite(Date.parse(savedAt)) || !Array.isArray(row.items) ||
-        (status !== 'Draft' && status !== 'Unpaid' && status !== 'Paid')) {
+        (status !== 'Draft' && status !== 'Unpaid' && status !== 'Partial' && status !== 'Paid')) {
       throw new Error('Invalid or duplicate invoice record.');
     }
     ids.add(id);
     const invoiceData = strings(row.invoiceData, detailFields);
     const items = row.items.map((item) => strings(item, itemFields));
     const issuer = row.issuer === undefined ? undefined : strings(row.issuer, profileFields);
-    const { legacyPricing, printLanguage } = row;
     if (printLanguage !== undefined && !isPrintLanguage(printLanguage)) throw new Error('Invalid print language.');
-    if (legacyPricing !== undefined && legacyPricing !== true) throw new Error('Invalid pricing mode.');
+    if (legacyPricing !== undefined && legacyPricing !== true && legacyPricing !== 'unclamped') throw new Error('Invalid pricing mode.');
     if (issuer && !legacyPricing) {
       validateDetails(invoiceData);
       validateItems(items);
@@ -76,7 +75,7 @@ function parseInvoices(value: unknown): SavedInvoice[] {
     }
     return {
       id, invoiceData, items, grandTotal, status, savedAt,
-      ...(issuer ? { issuer } : {}), ...(legacyPricing === true ? { legacyPricing } : {}), ...(isPrintLanguage(printLanguage) ? { printLanguage } : {}),
+      ...(issuer ? { issuer } : {}), ...(legacyPricing === true || legacyPricing === 'unclamped' ? { legacyPricing } : {}), ...(isPrintLanguage(printLanguage) ? { printLanguage } : {}),
     };
   });
 }
@@ -91,13 +90,92 @@ function parseBook(value: unknown): InvoiceBook {
   return { profile: strings(source.profile, profileFields), invoices, lastNumber };
 }
 
+const originalInvoiceKey = 'sea-may-invoices';
+const legacyInvoiceKey = 'seamay_invoices';
+const legacyProfileKey = 'seamay_company_profile';
+
+export function historicalLineTotal(item: InvoiceItem, pricing?: SavedInvoice['legacyPricing']) {
+  if (pricing === 'unclamped') return (Number(item.quantity) || 0) * (Number(item.unitPrice) || 0);
+  return Math.max(0, parseFloat(item.quantity) || 0) * Math.max(0, parseFloat(item.unitPrice) || 0);
+}
+
+function legacyItems(value: unknown, numeric: boolean) {
+  if (!Array.isArray(value)) throw new Error('Invalid invoice items.');
+  return value.map((entry) => {
+    const row = asObject(entry);
+    if (numeric && (typeof row.quantity !== 'number' || !Number.isFinite(row.quantity) ||
+        typeof row.unitPrice !== 'number' || !Number.isFinite(row.unitPrice))) {
+      throw new Error('Invalid original item numbers.');
+    }
+    return strings({
+      ...row,
+      item: row.item === undefined ? '' : row.item,
+      quantity: numeric ? String(row.quantity) : row.quantity,
+      unitPrice: numeric ? String(row.unitPrice) : row.unitPrice,
+    }, itemFields);
+  });
+}
+
+function readLegacyInvoices(serialized: string | null, numeric: boolean): unknown[] {
+  if (serialized === null) return [];
+  const list: unknown = JSON.parse(serialized);
+  if (!Array.isArray(list)) throw new Error('Invalid invoice list.');
+  return list.map((value) => {
+    const row = asObject(value);
+    const items = legacyItems(row.items, numeric);
+    const details = numeric ? row : asObject(row.formData === undefined ? row.invoiceData : row.formData);
+    const invoiceData = { ...details, toAddress: details.toAddress === undefined ? '' : details.toAddress };
+    const embeddedIssuer = numeric || details.companyAddress !== undefined;
+    const phone = numeric ? details.companyPhone : details.phone;
+    const email = numeric ? details.companyEmail : details.email;
+    const issuer = embeddedIssuer ? {
+      // These formats stored the issuer's address but not its name; issuerFor() supplies it when shown.
+      name: '',
+      address: details.companyAddress,
+      phone: phone === undefined ? '' : phone,
+      email: email === undefined ? '' : email,
+    } : row.issuer;
+    const unclampedTotal = items.reduce((total, item) => total + historicalLineTotal(item, 'unclamped'), 0);
+    const laterTotal = items.reduce((total, item) => total + historicalLineTotal(item), 0);
+    const oldPricing = numeric || details.toAddress === undefined ||
+      (row.grandTotal === unclampedTotal && unclampedTotal !== laterTotal);
+
+    if (numeric) {
+      if (typeof row.id !== 'string' || !/^[0-9]+$/.test(row.id)) throw new Error('Invalid original invoice ID.');
+      return {
+        id: originalInvoiceKey + ':' + row.id,
+        invoiceData, issuer, items,
+        grandTotal: unclampedTotal,
+        savedAt: new Date(Number(row.id)).toISOString(),
+        status: row.paymentStatus,
+        legacyPricing: 'unclamped',
+      };
+    }
+
+    // Some versions had no payment status; one stored it inside the form data.
+    const paymentStatus = details.paymentStatus === '' || details.paymentStatus === undefined ? 'Draft' : details.paymentStatus;
+    const status = row.status === undefined && (row.formData !== undefined || embeddedIssuer) ? paymentStatus : row.status;
+    return { ...row, invoiceData, issuer, items, status, ...(oldPricing ? { legacyPricing: 'unclamped' } : {}) };
+  });
+}
+
+/** The issuer to show and print: the invoice's own snapshot, with the current profile name if it saved none. */
+export function issuerFor(invoice: SavedInvoice | undefined, profile: CompanyProfile): CompanyProfile {
+  const saved = invoice?.issuer;
+  if (!saved) return profile;
+  return saved.name.trim() ? saved : { ...saved, name: profile.name };
+}
+
 export function readBook(storage: Pick<Storage, 'getItem'>): InvoiceBook {
   const current = storage.getItem(bookKey);
   if (current !== null) return parseBook(JSON.parse(current));
-  const oldInvoices = storage.getItem('seamay_invoices');
-  const oldProfile = storage.getItem('seamay_company_profile');
-  const invoices = oldInvoices === null ? [] : parseInvoices(JSON.parse(oldInvoices));
-  const profile = oldProfile === null ? emptyBook().profile : strings(JSON.parse(oldProfile), profileFields);
+  const invoices = parseInvoices([
+    ...readLegacyInvoices(storage.getItem(originalInvoiceKey), true),
+    ...readLegacyInvoices(storage.getItem(legacyInvoiceKey), false),
+  ]);
+  const oldProfile = storage.getItem(legacyProfileKey);
+  const source = oldProfile === null ? emptyBook().profile : asObject(JSON.parse(oldProfile));
+  const profile = strings({ ...source, name: source.name === undefined ? '' : source.name }, profileFields);
   return { profile, invoices, lastNumber: String(highestNumber(invoices)) };
 }
 
@@ -118,6 +196,7 @@ export function mergeBooks(current: InvoiceBook, incoming: InvoiceBook): Invoice
   const byId = new Map(invoices.map((invoice) => [invoice.id, invoice]));
   const existingNumbers = new Set(invoices.map((invoice) => numberKey(invoice.invoiceData.invoiceNo)));
   const addedNumbers = new Map<string, SavedInvoice>();
+  const isCurrent = (invoice: SavedInvoice) => invoice.issuer && !invoice.legacyPricing;
   const comparison = (invoice: SavedInvoice) => JSON.stringify({ ...invoice, printLanguage: printLanguageFor(invoice) });
   for (const invoice of incoming.invoices) {
     const existing = byId.get(invoice.id);
@@ -130,7 +209,7 @@ export function mergeBooks(current: InvoiceBook, incoming: InvoiceBook): Invoice
     const number = numberKey(invoice.invoiceData.invoiceNo);
     const added = addedNumbers.get(number);
     // Older versions could save duplicate numbers. Keep that original history together.
-    if (existingNumbers.has(number) || (added && (added.issuer || invoice.issuer))) {
+    if (existingNumbers.has(number) || (added && (isCurrent(added) || isCurrent(invoice)))) {
       throw new InvoiceMessage('conflict', { number: invoice.invoiceData.invoiceNo });
     }
     invoices.push(invoice);
@@ -228,7 +307,7 @@ export function saveInvoice(book: InvoiceBook, details: InvoiceDetails, rows: In
     items: preservePricing ? existing.items : items,
     grandTotal: preservePricing ? existing.grandTotal : calculate(items).total / 100,
     status: existing?.status ?? 'Unpaid', savedAt: existing?.savedAt ?? timestamp,
-    issuer: { ...(existing?.issuer ?? book.profile) }, ...(preservePricing ? { legacyPricing: true } : {}),
+    issuer: { ...(existing?.issuer ?? book.profile) }, ...(preservePricing ? { legacyPricing: existing.legacyPricing ?? true } : {}),
     ...(savedLanguage ? { printLanguage: savedLanguage } : {}),
   };
   return {

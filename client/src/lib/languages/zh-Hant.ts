@@ -18,6 +18,7 @@ export default {
   "edit": "編輯發票",
   "unavailable": "找不到發票",
   "Draft": "草稿",
+  "Partial": "部分付款",
   "Unpaid": "未付款",
   "Paid": "已付款",
   "client": "客戶",

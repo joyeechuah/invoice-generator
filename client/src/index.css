@@ -85,7 +85,7 @@ a { color: inherit; }
 .doc-chip { display: flex; align-items: center; gap: 10px; min-width: 0; font-size: .9rem; }
 .doc-chip strong { overflow-wrap: anywhere; }
 .doc-chip .dot { width: 7px; height: 7px; border-radius: 50%; background: #f59e0b; flex: none; }
-.doc-chip .dot.unpaid { background: #f59e0b; }
+.doc-chip .dot.unpaid, .doc-chip .dot.partial { background: #f59e0b; }
 .doc-chip .dot.paid { background: var(--success); }
 .doc-chip .dot.draft { background: #94a3b8; }
 .doc-chip span { color: var(--muted); }
@@ -127,7 +127,7 @@ input:hover:not(:disabled), textarea:hover:not(:disabled), select:hover:not(:dis
 
 .status { display: inline-block; border-radius: 999px; padding: 3px 9px; background: var(--canvas-deep); color: var(--ink-soft); font-size: .72rem; font-weight: 600; white-space: nowrap; }
 .status.paid { background: var(--success-soft); color: var(--success); }
-.status.unpaid { background: var(--warning-soft); color: var(--warning); }
+.status.unpaid, .status.partial { background: var(--warning-soft); color: var(--warning); }
 
 /* ---------- Pages ---------- */
 .page { width: 100%; max-width: 1080px; margin-inline: auto; padding: clamp(20px, 4vw, 44px) clamp(16px, 3vw, 40px) 56px; }
