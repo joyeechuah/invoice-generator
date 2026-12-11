@@ -288,7 +288,9 @@ export function InvoiceGenerator() {
     }
   }
 
-  const total = calculate(items.filter((row) => !isBlank(row))).total;
+  const filled = calculate(items.filter((row) => !isBlank(row)));
+  // Show no total while any filled row cannot be read, so a partial sum never looks final.
+  const total = filled.lines.includes(null) ? null : filled.total;
   const docStatus = historical?.status ?? 'Draft';
   const printable = mode !== 'view' || viewed;
   const words = book.profile.name.trim().split(/\s+/).filter(Boolean);
@@ -433,7 +435,7 @@ export function InvoiceGenerator() {
                       })}
                     </div>
                     <button type="button" className="button text add-item" onClick={() => updateItems([...items, blankItem()])}><Icon name="plus" />{t('addItem')}</button>
-                    <div className="editor-total"><span>{t('paperTotal')}</span><strong>{formatMoney(total / 100)}</strong></div>
+                    <div className="editor-total"><span>{t('paperTotal')}</span><strong>{total === null ? '—' : formatMoney(total / 100)}</strong></div>
                   </section>
 
                   <section className="form-section">

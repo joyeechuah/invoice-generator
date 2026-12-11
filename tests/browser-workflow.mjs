@@ -97,11 +97,14 @@ try {
   await item(desktop, 1, 'Sticker printing', '0.5', '0.335');
   await desktop.getByRole('button', { name: 'Save invoice', exact: true }).click();
   await notice(desktop, 'Check item 1.');
+  // Regression: an unreadable row must not leave a partial running total that looks final.
+  assert.equal(await desktop.locator('.editor-total strong').innerText(), '—');
   await item(desktop, 1, 'Sticker printing', '0.5', '2.01');
   await desktop.getByRole('button', { name: 'Add line item' }).click();
   await item(desktop, 2, 'Design fee', '0.5', '2.01');
   await desktop.getByLabel('Payment terms and notes (optional)').fill('Thank you for your order.');
   assert.match(await desktop.locator('.paper-total').innerText(), /2\.02/);
+  assert.match(await desktop.locator('.editor-total strong').innerText(), /2\.02/);
   await fits(desktop);
   await desktop.screenshot({ path: quality('invoice-desktop.png'), fullPage: true });
 
