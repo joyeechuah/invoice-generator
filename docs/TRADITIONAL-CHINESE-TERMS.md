@@ -112,3 +112,6 @@
 | design | Design fee | 設計費 |
 | invalidEmail | Enter a valid email address. | 請輸入有效的電郵地址。 |
 | profileSaved | Business profile saved. | 商家資料已儲存。 |
+| paperChop | Chop & Sign | 蓋章及簽名 |
+| paperSignature | Authorised Signature | 授權簽名 |
+| paperPage | Page {page} of {pages} | 第 {page} 頁，共 {pages} 頁 |

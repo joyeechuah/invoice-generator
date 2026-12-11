@@ -93,6 +93,7 @@ textarea { resize: vertical; }
 .paper-total { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 13px 0 0 auto; padding: 10px; max-width: 225px; border-top: 2px solid var(--accent); overflow-wrap: anywhere; }
 .paper-total strong { font-size: 1.1rem; }
 .paper-notes { margin-top: 18px; }
+.paper-notes-tail { white-space: pre-wrap; overflow-wrap: anywhere; }
 
 .archive, .backup { margin-top: 21px; scroll-margin-top: 55px; }
 .archive-list { padding: 0; margin-bottom: 0; list-style: none; }
@@ -140,7 +141,10 @@ textarea { resize: vertical; }
   .invoice-paper { min-height: 0; border: 0; box-shadow: none; color: #000; }
   .paper-table thead { display: table-header-group; }
   .paper-table th, .paper-table td { padding-block: 6px; }
-  .paper-notes h3 { break-after: avoid; }
+  .paper-closing { break-inside: avoid; }
+  /* Keep the last note and signature indivisible even when the closing block must fragment. */
+  .paper-signoff { display: inline-block; width: 100%; vertical-align: top; }
+  .paper-total, .paper-notes, .paper-notes h3 { break-after: avoid; }
   .paper-notes p { orphans: 2; widows: 2; }
   .paper-table tr, .paper-total, .paper-heading, .paper-address { break-inside: avoid; }
 }
@@ -162,3 +166,31 @@ textarea { resize: vertical; }
 }
 .print-language { margin-top: 14px; }
 .print-language select { display: block; margin-top: 5px; }
+
+.paper-number { font-weight: 700; }
+.paper-signature {
+  margin-top: 18px;
+  width: min(70mm, 100%);
+  overflow-wrap: anywhere;
+  break-inside: avoid;
+}
+.paper-signature h3, .paper-signature p { font-size: .82rem; }
+.paper-signature-issuer { font-weight: 700; margin-top: 4px; }
+.paper-signature-space { height: 30mm; border-bottom: 1px solid currentColor; }
+.paper-print-reference { display: none; }
+
+@page {
+  @bottom-right {
+    font-family: "Segoe UI", "Microsoft JhengHei", "Noto Sans CJK TC", sans-serif;
+    font-size: 8pt;
+    color: #000;
+  }
+}
+
+@media print {
+  .paper-number { font-size: 12pt; }
+  .paper-signature { color: #000; }
+  .paper-signature-space { border-bottom: .5pt solid #000; }
+  .paper-signature .paper-print-reference,
+  .paper-table .paper-print-reference { display: revert; font-weight: 700; }
+}

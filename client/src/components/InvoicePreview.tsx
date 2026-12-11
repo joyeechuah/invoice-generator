@@ -1,5 +1,7 @@
 import { calculate, isBlank, validDate, type CompanyProfile, type InvoiceDetails, type InvoiceItem, type SavedInvoice } from '../lib/invoice-book';
-import { formatMoney as money, formatPrintedDate, translate, type Language, type Message, type PrintLanguage } from '../lib/language';
+import { formatMoney as money, formatPrintedDate, formatQuantity, translate, type Language, type Message, type PrintLanguage } from '../lib/language';
+
+import { printPagination, printsMarginBox } from '../lib/print-pagination';
 
 const legacyAmountText = (amount: number) => money(Number(amount.toFixed(2)));
 export const invoiceTotal = (record: SavedInvoice) =>
@@ -19,29 +21,47 @@ function printLabel(language: PrintLanguage, key: Message) {
     : translate(language)(key);
 }
 
+function splitNotes(notes: string) {
+  const text = notes.trimEnd();
+  const lineStart = text.lastIndexOf('\n') + 1;
+  const fullLine = text.slice(lineStart);
+  const characters = Array.from(fullLine);
+  // A very long final line must be able to flow with the rest of the notes.
+  if (characters.length > 800) {
+    const tailOffset = characters.length - 160;
+    return [text.slice(0, lineStart) + characters.slice(0, tailOffset).join(''), characters.slice(tailOffset).join('')];
+  }
+  const earlier = lineStart ? text.slice(0, lineStart - 1).replace(/\r$/, '') : '';
+  return [earlier, fullLine];
+}
+
 export function InvoicePreview({ issuer, details, items, record, language }: {
   issuer: CompanyProfile; details: InvoiceDetails; items: InvoiceItem[]; record?: SavedInvoice; language: PrintLanguage;
 }) {
+  const [earlierNotes, finalNote] = splitNotes(details.notes);
   const rows = items.filter((row) => !isBlank(row));
   const totals = calculate(rows);
   const isLegacy = record && (!record.issuer || record.legacyPricing);
   const docLanguage = language === 'bilingual' ? 'en' : language;
   const label = (key: Message) => printLabel(language, key);
+  const invoiceNumber = details.invoiceNo.trim();
+  const printReference = invoiceNumber && !printsMarginBox ? invoiceNumber : undefined;
   return (
     <article className="invoice-paper" lang={docLanguage} aria-label={translate(docLanguage)('preview')}>
+      {invoiceNumber && printsMarginBox && <style>{printPagination(invoiceNumber, language)}</style>}
       <div className="paper-heading">
         <div><h2>{issuer.name || label('yourBusiness')}</h2>
           <p>{issuer.address}</p>
           {(issuer.phone || issuer.email) && <p>{[issuer.phone, issuer.email].filter(Boolean).join(' · ')}</p>}
         </div>
-        <div><strong className="paper-title">{label('paperInvoice')}</strong><p>{details.invoiceNo || '—'}</p></div>
+        <div><strong className="paper-title">{label('paperInvoice')}</strong><p className='paper-number'>{invoiceNumber || '—'}</p></div>
       </div>
       <dl className="paper-address">
         <div><dt>{label('billTo')}</dt><dd>{details.to || label('clientName')}</dd>{details.toAddress && <dd>{details.toAddress}</dd>}</div>
         <div><dt>{label('date')}</dt><dd>{validDate(details.date) ? formatPrintedDate(details.date) : details.date || '—'}</dd></div>
       </dl>
       <table className="paper-table">
-        <thead><tr><th scope="col">{label('description')}</th><th scope="col">{label('paperQty')}</th><th scope="col">{label('paperPrice')}</th><th scope="col">{label('paperAmount')}</th></tr></thead>
+        <thead>{printReference && <tr className="paper-print-reference"><td colSpan={4}>{printReference}</td></tr>}<tr><th scope="col">{label('description')}</th><th scope="col">{label('paperQty')}</th><th scope="col">{label('paperPrice')}</th><th scope="col">{label('paperAmount')}</th></tr></thead>
         <tbody>
           {rows.map((row, index) => {
             const line = totals.lines[index];
@@ -49,7 +69,7 @@ export function InvoicePreview({ issuer, details, items, record, language }: {
             return (
               <tr key={index}>
                 <td>{row.item && <span className="paper-reference">{row.item} · </span>}{row.description || '—'}</td>
-                <td>{row.quantity || '—'}</td>
+                <td>{formatQuantity(row.quantity) || '—'}</td>
                 <td>{row.unitPrice && Number.isFinite(Number(row.unitPrice)) && Number(row.unitPrice) >= 0 ? money(Number(row.unitPrice)) : '—'}</td>
                 <td>{isLegacy ? legacyAmountText(legacyAmount) : line === null ? '—' : money(line / 100)}</td>
               </tr>
@@ -58,8 +78,22 @@ export function InvoicePreview({ issuer, details, items, record, language }: {
           {!rows.length && <tr><td colSpan={4} className="paper-empty">{label('paperEmpty')}</td></tr>}
         </tbody>
       </table>
-      <div className="paper-total"><span>{label('paperTotal')}</span><strong>{record ? invoiceTotal(record) : money(totals.total / 100)}</strong></div>
-      {details.notes.trim() && <div className="paper-notes"><h3>{label('notes')}</h3><p>{details.notes}</p></div>}
+      <div className="paper-closing">
+        <div className="paper-total"><span>{label('paperTotal')}</span><strong>{record ? invoiceTotal(record) : money(totals.total / 100)}</strong></div>
+        {earlierNotes && <div className="paper-notes"><h3>{label('notes')}</h3><p>{earlierNotes}</p></div>}
+        <div className="paper-signoff">
+          {finalNote && (earlierNotes
+            ? <p className="paper-notes-tail">{finalNote}</p>
+            : <div className="paper-notes"><h3>{label('notes')}</h3><p>{finalNote}</p></div>)}
+          <section className="paper-signature">
+            {printReference && <p className="paper-print-reference">{printReference}</p>}
+            <h3>{label('paperChop')}</h3>
+            <div className="paper-signature-space" aria-hidden="true" />
+            {issuer.name && <p className="paper-signature-issuer">{issuer.name}</p>}
+            <p>{label('paperSignature')}</p>
+          </section>
+        </div>
+      </div>
     </article>
   );
 }
