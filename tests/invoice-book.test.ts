@@ -221,3 +221,31 @@ test('keeps signed historical amounts and historical Number-based line arithmeti
   assert.equal(updated.invoices[0].grandTotal, -2.5);
   assert.deepEqual(readBackup(makeBackup(updated)), updated);
 });
+
+test('restores genuine historical totals but rejects backup records whose total does not match their items', () => {
+  const backup = (book: unknown) => JSON.stringify({ format: 'invoice-generator', version: 1, book });
+  const current = saved();
+  const record = current.invoices[0];
+  // Declaring older pricing, or dropping the issuer, no longer skips the total check.
+  for (const disguise of [{ legacyPricing: true }, { legacyPricing: 'unclamped' }, { issuer: undefined }]) {
+    const forged = { ...record, ...disguise, grandTotal: 12 };
+    assert.throws(() => readBackup(backup({ ...current, invoices: [forged] })),
+      (error) => error instanceof InvoiceMessage && error.key === 'backupTotal' && error.values?.number === 'INV-018');
+  }
+  // Both arithmetic rules the original app used are accepted, including floating-point sums.
+  const clamped = readBook(stored({ seamay_invoices: [{ ...oldRecord, invoiceData: { ...oldDetails, toAddress: '' }, status: 'Unpaid' }] }));
+  assert.deepEqual(readBackup(makeBackup(clamped)), clamped);
+  const signed = readBook(stored({ seamay_invoices: [{
+    ...oldRecord, invoiceData: { ...oldDetails, toAddress: '' }, status: 'Unpaid', grandTotal: -2.5,
+    items: [{ item: '', description: 'Credit adjustment', quantity: '-2', unitPrice: '1.25' }],
+  }] }));
+  assert.deepEqual(readBackup(makeBackup(signed)), signed);
+  const numeric = readBook(stored({ 'sea-may-invoices': [{
+    ...oldDetails, id: legacyId, items: [{ id: 'a', description: 'Flyers', quantity: 0.1, unitPrice: 0.2 }, { id: 'b', description: 'Cards', quantity: 3, unitPrice: 0.7 }],
+    paymentStatus: 'Unpaid', companyAddress: 'Original address',
+  }] }));
+  assert.deepEqual(readBackup(makeBackup(numeric)), numeric);
+  // Records already in this browser are never locked out by the import check.
+  const local = readBook(stored({ seamay_invoices: [{ ...oldRecord, invoiceData: { ...oldDetails, toAddress: '' }, status: 'Unpaid', grandTotal: 99 }] }));
+  assert.equal(local.invoices[0].grandTotal, 99);
+});

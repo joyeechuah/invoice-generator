@@ -284,6 +284,13 @@ try {
   const clean = await screen(390, 780);
   await clean.goto(url);
   await go(clean, 'Settings');
+  // A record that claims older pricing to carry a total its items do not add up to is refused.
+  const forgedBook = JSON.parse(await readFile(quality('historic-fixture.json'), 'utf8'));
+  forgedBook.book.invoices[0] = { ...forgedBook.book.invoices[0], legacyPricing: true, grandTotal: 999 };
+  await clean.getByLabel('Choose backup file').setInputFiles({ name: 'forged.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(forgedBook)) });
+  await notice(clean, 'does not match its items');
+  assert.equal(await clean.getByRole('button', { name: 'Restore backup', exact: true }).count(), 0);
+  assert.equal(await readLocal(clean), null);
   await clean.getByLabel('Choose backup file').setInputFiles(quality('historic-fixture.json'));
   await clean.getByRole('button', { name: 'Restore backup', exact: true }).click();
   await notice(clean, 'Backup restored.');
@@ -372,7 +379,8 @@ try {
   // Same field changed differently: nothing is overwritten until the user saves again.
   await tabA.getByLabel('Phone').fill('07-333 3333');
   await tabA.getByRole('button', { name: 'Save business profile' }).click();
-  await notice(tabA, 'Business profile saved.');
+  // Tab A still shows the message from its first save, so wait for the stored value instead.
+  await tabA.waitForFunction((storageKey) => JSON.parse(localStorage.getItem(storageKey)).profile.phone === '07-333 3333', key);
   await tabB.getByLabel('Phone').fill('07-444 4444');
   await tabB.getByRole('button', { name: 'Save business profile' }).click();
   await notice(tabB, 'changed in another tab');
