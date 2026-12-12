@@ -33,3 +33,7 @@ GitHub Actions runs checks on Ubuntu and Windows. Enable GitHub Actions as the P
 The static site builds to `dist/public`. The build supports a GitHub Pages project path or another static host. Publish only the source or build output and use fictional business details in screenshots. Keep invoice backup files and real customer details out of the repository.
 
 The GitHub repository and the running site can be linked from a Rakyat Builders project. The hub is a showcase. The invoice site is hosted separately, for example on GitHub Pages.
+
+## Rights
+
+You may use the website to make, print and back up your own invoices. The code is published so that people can see how it works. It is not open source: copying, changing or hosting it needs written permission. See [LICENSE](LICENSE).

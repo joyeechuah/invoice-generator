@@ -255,6 +255,9 @@ function lineAmount(item: InvoiceItem) {
   return amount <= 99999999999n ? Number(amount) : null;
 }
 
+/** A unit price in sen as Save reads it, or null when Save would reject it. */
+export const priceSen = (value: string) => scaled(value, 2);
+
 export const isBlank = (item: InvoiceItem) => Object.values(item).every((value) => !value.trim());
 
 export function calculate(items: InvoiceItem[]) {

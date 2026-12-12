@@ -144,5 +144,7 @@ export default {
   "paneDetails": "Details",
   "panePreview": "Preview",
   "profileConflict": "The business profile was changed in another tab. Your changes are still in the form: check them and save again to keep them.",
-  "backupTotal": "This backup was not restored: the total of invoice {number} does not match its items. Nothing was changed."
+  "backupTotal": "This backup was not restored: the total of invoice {number} does not match its items. Nothing was changed.",
+  "markUnpaid": "Mark as unpaid",
+  "unpaidNotice": "{number} marked as unpaid."
 } as const;

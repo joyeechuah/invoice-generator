@@ -82,6 +82,9 @@ try {
   assert.equal(await desktop.getByLabel('Invoice number').inputValue(), 'INV-001');
   await desktop.getByLabel('Customer or company').fill('Test without business profile');
   await item(desktop, 1, 'Printing', '1', '2.00');
+  // Regression: the message region must already be on the page, empty, so a new message is announced.
+  assert.equal(await desktop.getByRole('status').count(), 1);
+  assert.equal((await desktop.getByRole('status').innerText()).trim(), '');
   await desktop.getByRole('button', { name: 'Save invoice', exact: true }).click();
   await notice(desktop, 'Save your business profile');
   assert.equal(await desktop.getByRole('button', { name: 'Print / Save PDF' }).count(), 0);
@@ -114,6 +117,14 @@ try {
   assert.equal(await desktop.getByLabel('Customer or company').getAttribute('aria-invalid'), null);
   // Regression: an unreadable row must not leave a partial running total that looks final.
   assert.equal(await desktop.locator('.editor-total strong').innerText(), '—');
+  // Regression: the preview must not round a price that Save rejects (0.335 showed as RM 0.34).
+  assert.equal(await desktop.locator('.paper-table tbody tr').first().locator('td').nth(2).innerText(), '—');
+  // Regression: the same error twice is a new message, so screen readers announce it again.
+  await desktop.getByRole('status').locator('.notice').evaluate((element) => { element.dataset.seen = 'yes'; });
+  await desktop.getByRole('button', { name: 'Save invoice', exact: true }).click();
+  // Wait for the new element: the old one, with the same text, can still be on screen for a moment.
+  await desktop.getByRole('status').locator('.notice:not([data-seen])').filter({ hasText: 'Check item 1.' }).waitFor({ timeout: 5000 });
+  assert.equal(await desktop.getByRole('status').locator('.notice[data-seen]').count(), 0);
   await item(desktop, 1, 'Sticker printing', '0.5', '2.01');
   assert.equal(await price.getAttribute('aria-invalid'), null);
   assert.equal(await desktop.locator('#item-0-unitPrice-error').count(), 0);
@@ -137,6 +148,13 @@ try {
   const original = (await readLocal(desktop)).invoices[0];
   await desktop.getByRole('button', { name: 'Mark as paid' }).click();
   await notice(desktop, 'marked as paid');
+  // Regression: a mis-tapped Mark as paid can be reversed.
+  await desktop.getByRole('button', { name: 'Mark as unpaid' }).click();
+  await notice(desktop, 'INV-001 marked as unpaid.');
+  assert.equal((await readLocal(desktop)).invoices[0].status, 'Unpaid');
+  assert.equal(await desktop.getByRole('button', { name: 'Mark as unpaid' }).count(), 0);
+  await desktop.getByRole('button', { name: 'Mark as paid' }).click();
+  await notice(desktop, 'INV-001 marked as paid.');
   await go(desktop, 'Create invoice');
   await desktop.getByRole('button', { name: 'Edit invoice' }).click();
   await heading(desktop, 'Edit invoice');
@@ -444,6 +462,11 @@ try {
     path: quality('invoice-closing-boundary.pdf'), preferCSSPageSize: true, printBackground: true,
   });
   const { text: boundaryPages } = await extractText(new Uint8Array(boundaryPDF), { mergePages: false });
+  // The printed date reads DD/MM/YYYY; the stored YYYY-MM-DD never reaches the page.
+  const issued = boundaryInvoice.invoiceData.date;
+  assert.match(issued, /^\d{4}-\d{2}-\d{2}$/);
+  assert.ok(boundaryPages[0].includes(issued.split('-').reverse().join('/')), 'printed date missing from page 1');
+  assert.ok(!boundaryPages.join('\n').includes(issued), 'stored date format printed');
   const signaturePage = boundaryPages.findIndex((text) => text.includes('Authorised Signature'));
   assert.notEqual(signaturePage, -1);
   assert.equal(signaturePage, boundaryPages.length - 1);
