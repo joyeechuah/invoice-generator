@@ -516,6 +516,11 @@ try {
   await traditional.getByLabel('App language').selectOption('zh-Hant');
   await heading(traditional, '建立發票');
   assert.equal(await traditional.title(), '發票產生器');
+  // Item descriptions print for customers, so the suggestions stay in English in the Chinese interface.
+  const suggestions = await traditional.locator('#printing-services option').evaluateAll((options) => options.map((option) => option.value));
+  assert.equal(suggestions.length, 9);
+  assert.ok(suggestions.includes('Flyer printing'), suggestions.join(', '));
+  assert.ok(suggestions.every((value) => !/[\u3400-\u9fff]/.test(value)), suggestions.join(', '));
   assert.equal(await traditional.locator('html').getAttribute('lang'), 'zh-Hant');
   assert.equal(await traditional.getByLabel('發票列印語言').inputValue(), 'en');
 

@@ -12,6 +12,7 @@ import {
   InvoiceMessage, formatMoney, languageKey, printLanguageFor, translate, type Language, type Message, type PrintLanguage,
 } from '../lib/language';
 
+const english = translate('en');
 const services = ['nameCards', 'flyers', 'banners', 'stickers', 'booklets', 'photocopy', 'lamination', 'binding', 'design'] as const;
 const printOptions = { en: 'english', 'zh-Hant': 'traditional', bilingual: 'bilingual' } as const;
 type Mode = 'new' | 'view' | 'edit';
@@ -512,7 +513,8 @@ export function InvoiceGenerator() {
 
                   <section className="form-section">
                     {sectionTitle('04', 'lines', 'items-title')}
-                    <datalist id="printing-services">{services.map((service) => <option key={service} value={t(service)} />)}</datalist>
+                    {/* Descriptions print for customers, so the suggestions are always in English. */}
+                    <datalist id="printing-services">{services.map((service) => <option key={service} value={english(service)} />)}</datalist>
                     <div className="item-list">
                       {items.map((row, index) => {
                         function change(field: keyof InvoiceItem, value: string) {

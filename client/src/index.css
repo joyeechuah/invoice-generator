@@ -214,7 +214,8 @@ h1:focus-visible, h2:focus-visible { outline: 2px solid var(--focus); outline-of
 .paper-signature h3, .paper-signature p { font-size: .78rem; }
 .paper-signature h3 { font-weight: 700; }
 .paper-signature-issuer { font-weight: 700; margin-top: 4px; }
-.paper-signature-space { height: 30mm; border-bottom: 1px solid currentColor; }
+/* Room to stamp a company chop and sign; a chop may overlap the line, as is usual. */
+.paper-signature-space { height: 20mm; border-bottom: 1px solid currentColor; }
 .paper-print-reference { display: none; }
 
 /* ---------- Invoice history ---------- */
