@@ -1,4 +1,4 @@
-import { calculate, historicalLineTotal, isBlank, validDate, type CompanyProfile, type InvoiceDetails, type InvoiceItem, type SavedInvoice } from '../lib/invoice-book';
+import { calculate, historicalLineTotal, isBlank, priceSen, validDate, type CompanyProfile, type InvoiceDetails, type InvoiceItem, type SavedInvoice } from '../lib/invoice-book';
 import { formatMoney as money, formatPrintedDate, formatQuantity, translate, type Language, type Message, type PrintLanguage } from '../lib/language';
 
 import { printPagination, printsMarginBox } from '../lib/print-pagination';
@@ -68,11 +68,15 @@ export function InvoicePreview({ issuer, details, items, record, language }: {
           {rows.map((row, index) => {
             const line = totals.lines[index];
             const legacyAmount = historicalLineTotal(row, record?.legacyPricing);
+            const sen = priceSen(row.unitPrice);
             return (
               <tr key={index}>
                 <td>{row.item && <span className="paper-reference">{row.item} · </span>}{row.description || '—'}</td>
                 <td>{formatQuantity(row.quantity) || '—'}</td>
-                <td>{row.unitPrice && Number.isFinite(Number(row.unitPrice)) && (record?.legacyPricing === 'unclamped' || Number(row.unitPrice) >= 0) ? money(Number(row.unitPrice)) : '—'}</td>
+                <td>{isLegacy
+                  ? (row.unitPrice && Number.isFinite(Number(row.unitPrice)) && (record?.legacyPricing === 'unclamped' || Number(row.unitPrice) >= 0) ? money(Number(row.unitPrice)) : '—')
+                  // Show a current price only as Save reads it, so a rejected price never looks rounded and valid.
+                  : sen === null ? '—' : money(sen / 100)}</td>
                 <td>{isLegacy ? legacyAmountText(legacyAmount) : line === null ? '—' : money(line / 100)}</td>
               </tr>
             );

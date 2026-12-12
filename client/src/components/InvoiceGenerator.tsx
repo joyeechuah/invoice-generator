@@ -98,6 +98,9 @@ export function InvoiceGenerator() {
   const [selectedId, setSelectedId] = React.useState<string>();
   const [editBase, setEditBase] = React.useState<SavedInvoice>();
   const [notice, setNotice] = React.useState<Notice | null>(() => initial.notice ? { message: t('readError'), error: true } : null);
+  // Each message gets a new element, so a repeated message is announced again.
+  const noticeCount = React.useRef(0);
+  const noticeKey = React.useMemo(() => ++noticeCount.current, [notice]);
   const [dirty, setDirty] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
   const [search, setSearch] = React.useState('');
@@ -297,13 +300,13 @@ export function InvoiceGenerator() {
     if (latest && !dirty && selectedId === invoice.id && !latest.invoices.some((entry) => entry.id === invoice.id)) reset(latest);
   }
 
-  async function setPaid(invoice: SavedInvoice) {
+  async function setPaid(invoice: SavedInvoice, status: 'Paid' | 'Unpaid') {
     let latestSeen: InvoiceBook | undefined;
     await commit((latest) => {
       latestSeen = latest;
       requireInvoice(latest, invoice.id);
-      return { ...latest, invoices: latest.invoices.map((entry) => entry.id === invoice.id ? { ...entry, status: 'Paid' } : entry) };
-    }, t('paidNotice', { number: invoice.invoiceData.invoiceNo }));
+      return { ...latest, invoices: latest.invoices.map((entry) => entry.id === invoice.id ? { ...entry, status } : entry) };
+    }, t(status === 'Paid' ? 'paidNotice' : 'unpaidNotice', { number: invoice.invoiceData.invoiceNo }));
     leaveIfGone(invoice, latestSeen);
   }
 
@@ -430,7 +433,9 @@ export function InvoiceGenerator() {
             </div>
           </div>
         )}
-        <div className={'notice no-print' + (notice?.error ? ' error' : '')} role="status" aria-live="polite" hidden={!notice}>{notice?.message}</div>
+        <div className="notice-region no-print" role="status" aria-live="polite">
+          {notice && <p key={noticeKey} className={'notice' + (notice.error ? ' error' : '')}>{notice.message}</p>}
+        </div>
 
         {view === 'create' && (
           <main className="workspace" data-pane={pane}>
@@ -573,7 +578,9 @@ export function InvoiceGenerator() {
                   <span className={'status ' + invoice.status.toLowerCase()}>{t(invoice.status)}</span>
                   <div className="record-actions">
                     <button type="button" className="button secondary" aria-label={t('openInvoice', { number: invoice.invoiceData.invoiceNo })} onClick={() => openInvoice(invoice, 'view')}>{t('open')}</button>
-                    {invoice.status !== 'Paid' && <button type="button" className="button text" onClick={() => setPaid(invoice)} disabled={busy}>{t('markPaid')}</button>}
+                    {invoice.status === 'Paid'
+                      ? <button type="button" className="button text" onClick={() => setPaid(invoice, 'Unpaid')} disabled={busy}>{t('markUnpaid')}</button>
+                      : <button type="button" className="button text" onClick={() => setPaid(invoice, 'Paid')} disabled={busy}>{t('markPaid')}</button>}
                     <button type="button" className="button text remove" onClick={() => removeInvoice(invoice)} disabled={busy}>{t('delete')}</button>
                   </div>
                 </li>)}
