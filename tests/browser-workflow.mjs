@@ -122,7 +122,8 @@ try {
   // Regression: the same error twice is a new message, so screen readers announce it again.
   await desktop.getByRole('status').locator('.notice').evaluate((element) => { element.dataset.seen = 'yes'; });
   await desktop.getByRole('button', { name: 'Save invoice', exact: true }).click();
-  await notice(desktop, 'Check item 1.');
+  // Wait for the new element: the old one, with the same text, can still be on screen for a moment.
+  await desktop.getByRole('status').locator('.notice:not([data-seen])').filter({ hasText: 'Check item 1.' }).waitFor({ timeout: 5000 });
   assert.equal(await desktop.getByRole('status').locator('.notice[data-seen]').count(), 0);
   await item(desktop, 1, 'Sticker printing', '0.5', '2.01');
   assert.equal(await price.getAttribute('aria-invalid'), null);
