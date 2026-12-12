@@ -251,6 +251,13 @@ h1:focus-visible, h2:focus-visible { outline: 2px solid var(--focus); outline-of
 .card-actions { display: flex; justify-content: flex-end; margin-top: 16px; }
 .backup-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 16px 20px; border-top: 1px solid var(--line); }
 .backup-row:first-of-type { border-top: 0; }
+.backup-row p.backup-last { color: var(--ink); font-weight: 500; }
+.backup-reminder {
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; padding: 12px 16px;
+  border: 1px solid #fcd34d; border-radius: var(--radius); background: var(--warning-soft); color: var(--warning);
+}
+.backup-reminder p { flex: 1 1 16rem; font-size: .9rem; }
+.backup-reminder .card-icon { background: #fff; color: var(--warning); }
 .backup-row h3 { font-size: .9rem; font-weight: 600; }
 .backup-row p { margin-top: 3px; color: var(--muted); font-size: .8rem; }
 .file-button { position: relative; cursor: pointer; }

@@ -146,5 +146,9 @@ export default {
   "profileConflict": "The business profile was changed in another tab. Your changes are still in the form: check them and save again to keep them.",
   "backupTotal": "This backup was not restored: the total of invoice {number} does not match its items. Nothing was changed.",
   "markUnpaid": "Mark as unpaid",
-  "unpaidNotice": "{number} marked as unpaid."
+  "unpaidNotice": "{number} marked as unpaid.",
+  "backupLast": "Last backup from this browser: {when}.",
+  "backupNever": "No backup downloaded from this browser yet.",
+  "backupReminderNever": "Your invoices are saved only in this browser, and you haven't downloaded a backup yet.",
+  "backupReminderOld": "Your last backup was {when}. Download a new one to keep recent invoices safe."
 } as const;

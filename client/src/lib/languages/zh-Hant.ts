@@ -146,5 +146,9 @@ export default {
   "profileConflict": "公司資料已在另一個分頁更新。你的修改仍在表單中，請檢查後再次儲存。",
   "backupTotal": "未還原此備份：發票 {number} 的總額與項目不符。資料沒有任何變更。",
   "markUnpaid": "標記為未付款",
-  "unpaidNotice": "發票 {number} 已標記為未付款。"
+  "unpaidNotice": "發票 {number} 已標記為未付款。",
+  "backupLast": "這個瀏覽器上次備份：{when}。",
+  "backupNever": "這個瀏覽器還沒有下載過備份。",
+  "backupReminderNever": "發票只儲存在這個瀏覽器，而你還沒有下載備份。",
+  "backupReminderOld": "上次備份是 {when}。請下載新的備份，保障最近的發票。"
 } as const;
