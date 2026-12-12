@@ -6,6 +6,7 @@ import {
 } from '../lib/invoice-book';
 import { InvoicePreview, displayDate, invoiceTotal } from './InvoicePreview';
 import { Icon } from './icons';
+import { backupAge, backupDue, readLastBackup, recordBackup } from '../lib/backup-reminder';
 
 import {
   InvoiceMessage, formatMoney, languageKey, printLanguageFor, translate, type Language, type Message, type PrintLanguage,
@@ -107,6 +108,9 @@ export function InvoiceGenerator() {
   const [importFile, setImportFile] = React.useState<{ book: InvoiceBook; name: string }>();
   const running = React.useRef(false);
   const [view, setView] = React.useState<View>('create');
+  const [lastBackup, setLastBackup] = React.useState(() => { try { return readLastBackup(localStorage); } catch { return null; } });
+  // Pick up a backup downloaded in another tab whenever the screen changes.
+  React.useEffect(() => { try { setLastBackup(readLastBackup(localStorage)); } catch { /* Keep what this tab knows. */ } }, [view]);
   const [checks, setChecks] = React.useState<Checks>(noChecks);
   const [pane, setPane] = React.useState<'edit' | 'preview'>('edit');
   const pendingFocus = React.useRef<string | null>(null);
@@ -331,6 +335,9 @@ export function InvoiceGenerator() {
       document.body.append(link);
       link.click();
       link.remove();
+      const time = Date.now();
+      try { recordBackup(localStorage, time); } catch { /* The reminder still resets in this tab. */ }
+      setLastBackup(time);
       setTimeout(() => URL.revokeObjectURL(url), 1000);
       setNotice({ message: t('backupDownloaded') });
     } catch {
@@ -565,6 +572,11 @@ export function InvoiceGenerator() {
               <div><p className="eyebrow">{t('workspace')}</p><h1 id="history-heading" tabIndex={-1}>{t('navHistory')}</h1><p>{t('historyIntro')}</p></div>
               <button type="button" className="button primary page-action" onClick={startNew} disabled={busy}><Icon name="plus" />{t('newInvoice')}</button>
             </div>
+            {backupDue(lastBackup, book.invoices.length, Date.now()) && <div className="backup-reminder">
+              <span className="card-icon" aria-hidden="true"><Icon name="download" /></span>
+              <p>{lastBackup === null ? t('backupReminderNever') : t('backupReminderOld', { when: backupAge(lastBackup, Date.now(), language) })}</p>
+              <button type="button" className="button secondary" onClick={downloadBackup} disabled={busy}>{t('downloadBackup')}</button>
+            </div>}
             <section id="saved" className="card archive" aria-label={t('archive')}>
               <div className="archive-toolbar">
                 {book.invoices.length > 0 && <label className="search"><span className="visually-hidden">{t('search')}</span><input type="search" placeholder={t('searchHint')} value={search} onChange={(event) => setSearch(event.target.value)} /></label>}
@@ -627,7 +639,8 @@ export function InvoiceGenerator() {
             <section id="backup" className="card settings-card" aria-labelledby="backup-heading">
               <div className="card-head"><span className="card-icon" aria-hidden="true"><Icon name="download" /></span><div><h2 id="backup-heading">{t('backupRestore')}</h2><p>{t('backupHint')}</p></div></div>
               <div className="backup-row">
-                <div><h3>{t('backupTitle')}</h3><p>{t('backupDescription')}</p></div>
+                <div><h3>{t('backupTitle')}</h3><p>{t('backupDescription')}</p>
+                  <p className="backup-last">{lastBackup === null ? t('backupNever') : t('backupLast', { when: backupAge(lastBackup, Date.now(), language) })}</p></div>
                 <button type="button" className="button secondary" onClick={downloadBackup} disabled={busy}><Icon name="download" />{t('downloadBackup')}</button>
               </div>
               <div className="backup-row">

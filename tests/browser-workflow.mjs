@@ -205,8 +205,12 @@ try {
   assert.equal(await desktop.getByText('No invoices match your search.').isVisible(), true);
   await desktop.getByRole('searchbox').fill('example customer');
   await archive(desktop, 1);
+  // Backup reminder: invoices exist and this browser has never downloaded a backup.
+  const reminder = desktop.locator('.backup-reminder');
+  assert.match(await reminder.innerText(), /haven't downloaded a backup yet/);
 
   await go(desktop, 'Settings');
+  assert.equal(await desktop.locator('.backup-last').innerText(), 'No backup downloaded from this browser yet.');
   const download = desktop.waitForEvent('download');
   await desktop.getByRole('button', { name: 'Download backup' }).click();
   const file = await download;
@@ -214,6 +218,21 @@ try {
   await file.saveAs(quality('fixture-backup.json'));
   const backup = JSON.parse(await readFile(quality('fixture-backup.json'), 'utf8'));
   assert.equal(backup.book.invoices.length, 1);
+  assert.equal(await desktop.locator('.backup-last').innerText(), 'Last backup from this browser: today.');
+  const backedUpAt = Date.parse(await desktop.evaluate(() => localStorage.getItem('seamay_last_backup_v1')));
+  assert.ok(Math.abs(Date.now() - backedUpAt) < 120_000);
+  await archive(desktop, 1);
+  assert.equal(await reminder.count(), 0);
+  // Three weeks later the reminder returns, and its own button downloads a backup.
+  await desktop.evaluate((time) => localStorage.setItem('seamay_last_backup_v1', new Date(time).toISOString()), Date.now() - 21 * 86_400_000);
+  await desktop.reload();
+  await archive(desktop, 1);
+  assert.equal(await reminder.innerText().then((text) => text.includes('Your last backup was 3 weeks ago.')), true);
+  const reminderDownload = desktop.waitForEvent('download');
+  await reminder.getByRole('button', { name: 'Download backup' }).click();
+  assert.match((await reminderDownload).suggestedFilename(), /^invoice-backup-.+\.json$/);
+  await reminder.waitFor({ state: 'detached' });
+  await go(desktop, 'Settings');
 
   const mobile = await screen(390, 844);
   await mobile.goto(url);
